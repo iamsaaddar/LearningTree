@@ -58,6 +58,20 @@ body {
   -webkit-backdrop-filter: blur(12px);
 }
 
+/* React Flow obsidian canvas overrides */
+.react-flow__node {
+  overflow: visible;
+}
+
+.react-flow__edge-path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.react-flow__handle {
+  pointer-events: none;
+}
+
 /* Reduced motion safeguard */
 @media (prefers-reduced-motion: reduce) {
   *,
