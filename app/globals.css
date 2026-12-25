@@ -63,6 +63,11 @@ body {
   overflow: visible;
 }
 
+.react-flow__node:hover,
+.react-flow__node:focus-within {
+  z-index: 40 !important;
+}
+
 .react-flow__edge-path {
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -70,6 +75,69 @@ body {
 
 .react-flow__handle {
   pointer-events: none;
+}
+
+/* Phase 2 Electric Pathway Animations */
+@keyframes lt-electric-flow {
+  from {
+    stroke-dashoffset: 64;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lt-surge-burst {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 1;
+  }
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: -10;
+    opacity: 0;
+  }
+}
+
+@keyframes lt-anchor-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+.lt-electric-filament {
+  stroke-dasharray: 10 22 4 28;
+  animation: lt-electric-flow 1.4s linear infinite;
+}
+
+.lt-electric-filament-alt {
+  stroke-dasharray: 6 34 3 21;
+  animation: lt-electric-flow 2.2s linear infinite reverse;
+}
+
+.lt-edge-pulse-flow {
+  stroke-dasharray: 8 56;
+  animation: lt-electric-flow 2.8s linear infinite;
+}
+
+.lt-surge-burst {
+  stroke-dasharray: 38 100;
+  animation: lt-surge-burst 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.lt-anchor-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lt-anchor-pulse 1.8s ease-in-out infinite;
 }
 
 /* Reduced motion safeguard */

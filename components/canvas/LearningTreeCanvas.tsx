@@ -6,16 +6,22 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useViewport,
+  type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Maximize2, Move } from 'lucide-react';
 import type { LearningTree } from '@/types/learning-tree';
 import { layoutLearningTree } from '@/lib/tree-layout';
-import { BasicTopicNode } from '@/components/canvas/BasicTopicNode';
+import { HexagonNode } from '@/components/canvas/HexagonNode';
+import { ElectricEdge } from '@/components/canvas/ElectricEdge';
 
 const nodeTypes: NodeTypes = {
-  learningNode: BasicTopicNode,
+  learningNode: HexagonNode,
+};
+
+const edgeTypes: EdgeTypes = {
+  electric: ElectricEdge,
 };
 
 interface LearningTreeCanvasInnerProps {
@@ -58,6 +64,7 @@ function LearningTreeCanvasInner({ tree }: LearningTreeCanvasInnerProps) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         fitViewOptions={{ padding: 0.16, maxZoom: 1.15, minZoom: 0.25 }}
         minZoom={0.2}

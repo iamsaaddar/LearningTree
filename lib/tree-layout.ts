@@ -19,9 +19,9 @@ export const LEVEL_DIMENSIONS = {
   2: { width: 92, height: 104 },
 } as const;
 
-const SPINE_COLUMN_GAP = 72;
-const SUBTREE_NODESEP = 28;
-const SUBTREE_RANKSEP = 68;
+const SPINE_COLUMN_GAP = 84;
+const SUBTREE_NODESEP = 30;
+const SUBTREE_RANKSEP = 74;
 
 export type LearningTreeFlowNodeData = {
   nodeId: string;
@@ -215,9 +215,7 @@ export function layoutLearningTree(tree: LearningTree): LayoutResult {
         target: edge.childId,
         sourceHandle: 'root-bottom',
         targetHandle: 'root-top',
-        type: 'smoothstep',
-        animated: edge.status === 'completed',
-        style: getPreliminaryEdgeStyle(edge.status, 'root'),
+        type: 'electric',
         data: {
           kind: 'root',
           status: edge.status,
@@ -238,9 +236,7 @@ export function layoutLearningTree(tree: LearningTree): LayoutResult {
         target: nextRoot.id,
         sourceHandle: 'spine-right',
         targetHandle: 'spine-left',
-        type: 'straight',
-        animated: spineStatus === 'completed',
-        style: getPreliminaryEdgeStyle(spineStatus, 'spine'),
+        type: 'electric',
         data: {
           kind: 'spine',
           status: spineStatus,
@@ -250,27 +246,4 @@ export function layoutLearningTree(tree: LearningTree): LayoutResult {
   });
 
   return { nodes, edges };
-}
-
-function getPreliminaryEdgeStyle(
-  status: EffectiveNodeStatus,
-  kind: 'spine' | 'root'
-) {
-  if (status === 'completed') {
-    return {
-      stroke: '#22D3EE',
-      strokeWidth: kind === 'spine' ? 2.5 : 2,
-    };
-  }
-  if (status === 'in_progress') {
-    return {
-      stroke: '#3B82F6',
-      strokeWidth: kind === 'spine' ? 2 : 1.75,
-    };
-  }
-  return {
-    stroke: '#334155',
-    strokeWidth: 1.5,
-    strokeDasharray: kind === 'root' ? '4 4' : undefined,
-  };
 }
