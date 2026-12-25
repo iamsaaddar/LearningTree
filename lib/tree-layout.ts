@@ -186,6 +186,7 @@ export function layoutLearningTree(tree: LearningTree): LayoutResult {
         position: { x, y },
         draggable: false,
         selectable: false,
+        style: { pointerEvents: 'all' },
         data: {
           nodeId: id,
           treeId: tree.id,

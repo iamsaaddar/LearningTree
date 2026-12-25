@@ -15,6 +15,8 @@ import { layoutLearningTree } from '@/lib/tree-layout';
 import { HexagonNode } from '@/components/canvas/HexagonNode';
 import { ElectricEdge } from '@/components/canvas/ElectricEdge';
 import { BottomLeftHud } from '@/components/hud/BottomLeftHud';
+import { useLearningTreeStore } from '@/store/useLearningTreeStore';
+import type { LearningTreeFlowNode } from '@/lib/tree-layout';
 
 const nodeTypes: NodeTypes = {
   learningNode: HexagonNode,
@@ -33,8 +35,18 @@ function LearningTreeCanvasInner({ tree }: LearningTreeCanvasInnerProps) {
   const { zoom } = useViewport();
   const hasFittedInitialRef = useRef<string | null>(null);
   const [isPanning, setIsPanning] = useState(false);
+  const toggleExpand = useLearningTreeStore((state) => state.toggleExpand);
 
   const { nodes, edges } = useMemo(() => layoutLearningTree(tree), [tree]);
+
+  const handleNodeClick = useCallback(
+    (_event: React.MouseEvent, node: LearningTreeFlowNode) => {
+      if (node.data.hasChildren) {
+        toggleExpand(node.data.treeId, node.data.nodeId);
+      }
+    },
+    [toggleExpand]
+  );
 
   const handleFitToCanvas = useCallback(() => {
     void fitView({
@@ -65,6 +77,7 @@ function LearningTreeCanvasInner({ tree }: LearningTreeCanvasInnerProps) {
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
+        onNodeClick={handleNodeClick}
         fitView
         fitViewOptions={{ padding: 0.16, maxZoom: 1.15, minZoom: 0.25 }}
         minZoom={0.2}
@@ -75,6 +88,7 @@ function LearningTreeCanvasInner({ tree }: LearningTreeCanvasInnerProps) {
         panOnScroll={false}
         zoomOnScroll
         panOnDrag
+        paneDragThreshold={6}
         onMoveStart={() => setIsPanning(true)}
         onMoveEnd={() => setIsPanning(false)}
         proOptions={{ hideAttribution: true }}

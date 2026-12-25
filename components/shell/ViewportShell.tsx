@@ -195,7 +195,7 @@ export function ViewportShell() {
           onClose={() => setOutlineModalOpen(false)}
           onTreeGenerated={(tree) => {
             createTreeFromOutline(tree);
-            notify(`Generated ${tree.subjectTitle}`);
+            notify(`Generated ${tree.subjectTitle} — click any topic to expand`);
           }}
           onImportJsonText={handleImportJsonText}
           onLoadDemoTree={handleLoadDemoTree}

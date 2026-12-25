@@ -38,7 +38,17 @@ function buildMiniHexPoints(cx: number, cy: number, rx: number, ry: number): str
   ].join(' ');
 }
 
-function CollapsedRootStub({ count, width }: { count: number; width: number }) {
+function CollapsedRootStub({
+  count,
+  width,
+  onExpand,
+  title,
+}: {
+  count: number;
+  width: number;
+  onExpand: () => void;
+  title: string;
+}) {
   const stubCount = Math.min(Math.max(count, 1), 4);
   const svgWidth = Math.max(width + 44, stubCount * 42);
   const cx = svgWidth / 2;
@@ -47,9 +57,15 @@ function CollapsedRootStub({ count, width }: { count: number; width: number }) {
   const startX = cx - (spacing * (stubCount - 1)) / 2;
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2"
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onExpand();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      aria-label={`Expand ${count} sub-topics under ${title}`}
+      className="nodrag nopan group/stub absolute top-full left-1/2 -translate-x-1/2 cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] rounded-md"
       style={{ width: svgWidth, height: svgHeight }}
     >
       <svg
@@ -70,19 +86,21 @@ function CollapsedRootStub({ count, width }: { count: number; width: number }) {
                 strokeWidth="1.25"
                 strokeDasharray="3.5 3.5"
                 strokeLinecap="round"
-                opacity="0.72"
+                className="transition-colors duration-150 group-hover/stub:stroke-[#22D3EE]"
+                opacity="0.78"
               />
               <polygon
                 points={buildMiniHexPoints(tx, 42, 10, 11.5)}
                 fill="#0C1219"
                 stroke="#334155"
                 strokeWidth="1.15"
+                className="transition-colors duration-150 group-hover/stub:stroke-[#22D3EE]/80"
               />
             </g>
           );
         })}
       </svg>
-    </div>
+    </button>
   );
 }
 
@@ -123,7 +141,8 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
     data.level === 0 ? 11 : data.level === 1 ? 9 : 7.5
   );
 
-  const handleBodyClick = () => {
+  const handleBodyClick = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    e?.stopPropagation();
     if (!isLeaf) {
       toggleExpand(data.treeId, data.nodeId);
     }
@@ -296,6 +315,7 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
       <button
         type="button"
         onClick={handleBodyClick}
+        onPointerDown={(e) => e.stopPropagation()}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         aria-expanded={data.hasChildren ? data.expanded : undefined}
@@ -309,7 +329,7 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
             'polygon(50% 3%, 97% 26%, 97% 74%, 50% 97%, 3% 74%, 3% 26%)',
         }}
         className={cn(
-          'relative z-10 flex h-full w-full flex-col items-center justify-center px-3 text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE]/80',
+          'nodrag nopan relative z-10 flex h-full w-full flex-col items-center justify-center px-3 text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE]/80',
           data.hasChildren ? 'cursor-pointer' : 'cursor-default'
         )}
       >
@@ -340,12 +360,30 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         >
           {data.title}
         </span>
+
+        {data.hasChildren && !data.expanded && (
+          <span
+            className={cn(
+              'mt-1.5 font-mono text-[9.5px] tabular-nums tracking-wide transition-colors duration-150',
+              isCompleted
+                ? 'text-[#22D3EE]/85'
+                : isInProgress
+                  ? 'text-[#7DD3FC]/85'
+                  : hovered
+                    ? 'text-[#22D3EE]'
+                    : 'text-[#64748B]'
+            )}
+          >
+            +{data.childCount}
+          </span>
+        )}
       </button>
 
       {/* Top-Right Completion Checkmark Badge */}
       <button
         type="button"
         onClick={handleToggleComplete}
+        onPointerDown={(e) => e.stopPropagation()}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         aria-pressed={isCompleted}
@@ -356,7 +394,7 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         }
         style={{ top: badgeTop, right: badgeRight }}
         className={cn(
-          'absolute z-20 flex cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]',
+          'nodrag nopan absolute z-20 flex cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]',
           badgeSize,
           isCompleted &&
             'border-[#E0F2FE]/90 bg-[#22D3EE] text-[#05090F] shadow-[0_0_12px_rgba(34,211,238,0.85)] opacity-100',
@@ -375,14 +413,24 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
 
       {/* Collapsed Dashed Root Preview Stub */}
       {data.hasChildren && !data.expanded && (
-        <CollapsedRootStub count={data.childCount} width={data.width} />
+        <CollapsedRootStub
+          count={data.childCount}
+          width={data.width}
+          onExpand={handleBodyClick}
+          title={data.title}
+        />
       )}
 
       {/* Floating Glass Hover Tooltip (`whyHere` + `Suggested` indicator) */}
       {showTooltip && (
         <div
           role="tooltip"
-          className="lt-hud-glass pointer-events-none absolute top-[calc(100%+12px)] left-1/2 z-50 w-56 -translate-x-1/2 rounded-lg px-3 py-2.5 text-left shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+          className={cn(
+            'lt-hud-glass pointer-events-none absolute left-1/2 z-50 w-56 -translate-x-1/2 rounded-lg px-3 py-2.5 text-left shadow-[0_12px_32px_rgba(0,0,0,0.65)]',
+            data.hasChildren && !data.expanded
+              ? 'top-[calc(100%+62px)]'
+              : 'top-[calc(100%+12px)]'
+          )}
         >
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider uppercase">
             <span
