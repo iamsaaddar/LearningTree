@@ -13,7 +13,7 @@ import { LearningTreeCanvas } from '@/components/canvas/LearningTreeCanvas';
 import { TopLeftHud } from '@/components/hud/TopLeftHud';
 import { TopRightHud } from '@/components/hud/TopRightHud';
 import { EmptyCanvasState } from '@/components/hud/EmptyCanvasState';
-import { NewOutlineModal } from '@/components/hud/NewOutlineModal';
+import { OutlineModal } from '@/components/hud/OutlineModal';
 
 const emptySubscribe = () => () => {};
 
@@ -162,10 +162,14 @@ export function ViewportShell() {
         />
       )}
 
-      {/* Outline Modal Shell (Full AI Generator connects in Phase 4) */}
-      <NewOutlineModal
+      {/* Outline Generation Modal */}
+      <OutlineModal
         open={outlineModalOpen}
         onClose={() => setOutlineModalOpen(false)}
+        onTreeGenerated={(tree) => {
+          createTreeFromOutline(tree);
+          notify(`Generated ${tree.subjectTitle}`);
+        }}
         onLoadDemoTree={handleLoadDemoTree}
         onTriggerImportJson={handleTriggerImportJson}
       />
