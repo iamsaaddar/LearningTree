@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "LearningTree",
+  "description": "Minimalist AI-powered interactive skill tree that turns raw subject outlines into glowing, ordered study roadmaps.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,1 +1,71 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #05090f;
+  --color-grid: #0f1a26;
+  --color-node-lit: #071a26;
+  --color-node-dim: #0c1219;
+  --color-glow-cyan: #22d3ee;
+  --color-glow-blue: #3b82f6;
+  --color-glow-core: #e0f2fe;
+  --color-slate-dim: #334155;
+  --color-ink-primary: #f1f5f9;
+  --color-ink-muted: #64748b;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-obsidian: #05090f;
+  --bg-grid: #0f1a26;
+  --surface-hud: rgba(10, 18, 28, 0.78);
+  --border-hud: rgba(56, 189, 248, 0.18);
+  --surface-node-lit: #071a26;
+  --surface-node-dim: #0c1219;
+  --glow-cyan: #22d3ee;
+  --glow-blue: #3b82f6;
+  --glow-core: #e0f2fe;
+  --slate-dim: #334155;
+  --text-primary: #f1f5f9;
+  --text-muted: #64748b;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+}
+
+/* Subtle 36px obsidian blueprint grid */
+.lt-blueprint-grid {
+  background-color: var(--bg-obsidian);
+  background-image:
+    linear-gradient(to right, rgba(15, 26, 38, 0.6) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 26, 38, 0.6) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.055), transparent 58%);
+  background-size: 36px 36px, 36px 36px, 100% 100%;
+}
+
+/* Floating glass HUD surface */
+.lt-hud-glass {
+  background-color: var(--surface-hud);
+  border: 1px solid var(--border-hud);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Reduced motion safeguard */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
