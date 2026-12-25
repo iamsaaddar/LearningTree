@@ -25,7 +25,14 @@ export function TopRightHud({ progress }: TopRightHudProps) {
         <span className="text-[#22D3EE]">[{progress.percentage}%]</span>
       </div>
 
-      <div className="h-1 w-24 sm:w-52 overflow-hidden rounded-full bg-[#1E293B]">
+      <div
+        role="progressbar"
+        aria-label="Nodes completed"
+        aria-valuenow={progress.percentage}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="h-1 w-24 sm:w-52 overflow-hidden rounded-full bg-[#1E293B]"
+      >
         <div
           className="h-full origin-left rounded-full bg-[#22D3EE] shadow-[0_0_10px_rgba(34,211,238,0.65)] transition-transform duration-200 ease-out"
           style={{ transform: `scaleX(${progress.percentage / 100})` }}

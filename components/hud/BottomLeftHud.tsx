@@ -21,10 +21,10 @@ export function BottomLeftHud({
       <span className="whitespace-nowrap shrink-0">
         [ ZOOM: <span className="text-[#F1F5F9]">{zoomPercent}%</span> ]
       </span>
-      <span aria-hidden="true" className="text-[#334155]">
+      <span aria-hidden="true" className="hidden sm:inline text-[#334155]">
         ·
       </span>
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+      <span className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
         <Move
           className={`h-3 w-3 ${isPanning ? 'text-[#22D3EE]' : 'text-[#64748B]'}`}
           aria-hidden="true"

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   ChevronDown,
+  Download,
   GitBranch,
   Play,
   Plus,
@@ -16,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { useLearningTreeStore } from '@/store/useLearningTreeStore';
 import { getTreeProgress } from '@/lib/tree-status';
 import { DEMO_ALGORITHMS_TREE_ID } from '@/lib/demo-tree';
+import { downloadTreeBackup } from '@/lib/tree-backup';
 
 interface TopLeftHudProps {
   hydrated: boolean;
@@ -43,6 +45,7 @@ export function TopLeftHud({
   const resetTreeProgress = useLearningTreeStore(
     (state) => state.resetTreeProgress
   );
+  const exportTree = useLearningTreeStore((state) => state.exportTree);
 
   const activeTree = activeTreeId ? trees[activeTreeId] ?? null : null;
   const savedTrees = Object.values(trees).sort((a, b) =>
@@ -92,6 +95,22 @@ export function TopLeftHud({
     e.stopPropagation();
     resetTreeProgress(treeId);
     onNotify(`Reset progress for ${title}`);
+  };
+
+  const handleExport = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    treeId: string,
+    title: string
+  ) => {
+    e.stopPropagation();
+    const target = trees[treeId];
+    const serialized = exportTree(treeId);
+    if (!target || !serialized) {
+      onNotify(`Could not export ${title}.`, 'error');
+      return;
+    }
+    downloadTreeBackup(target, serialized);
+    onNotify(`Exported ${title} backup JSON`);
   };
 
   const handleDeleteClick = (
@@ -225,7 +244,19 @@ export function TopLeftHud({
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleExport(e, tree.id, tree.subjectTitle)
+                        }
+                        title={`Export ${tree.subjectTitle} as JSON`}
+                        aria-label={`Export ${tree.subjectTitle} as JSON`}
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#132536] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+
                       <button
                         type="button"
                         onClick={(e) =>
