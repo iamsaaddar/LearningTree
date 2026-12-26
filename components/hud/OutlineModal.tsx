@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, ArrowRight, Loader2, X } from 'lucide-react';
 import type { LearningTree } from '@/types/learning-tree';
 import { learningTreeSchema } from '@/lib/tree-status';
+import { TreeBuildingLoader } from '@/components/hud/TreeBuildingLoader';
 
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 20000;
@@ -83,6 +84,9 @@ export function OutlineModal({
     setError(null);
     setIsGenerating(true);
 
+    const controller = new AbortController();
+    const abortTimer = window.setTimeout(() => controller.abort(), 40000);
+
     try {
       const response = await fetch('/api/generate-tree', {
         method: 'POST',
@@ -91,6 +95,7 @@ export function OutlineModal({
           outline: trimmed,
           subjectTitle: subjectTitle.trim() || undefined,
         }),
+        signal: controller.signal,
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
@@ -119,11 +124,18 @@ export function OutlineModal({
       setError(null);
       onTreeGenerated(validated.data);
       onClose();
-    } catch {
-      setError(
-        'Network error while connecting to the server. Please check your connection and try again.'
-      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setError(
+          'Request timed out while organizing your outline. Please try again.'
+        );
+      } else {
+        setError(
+          'Network error while connecting to the server. Please check your connection and try again.'
+        );
+      }
     } finally {
+      window.clearTimeout(abortTimer);
       setIsGenerating(false);
     }
   };
@@ -286,33 +298,47 @@ export function OutlineModal({
     </motion.div>
   );
 
+  const loaderOverlay = (
+    <AnimatePresence>
+      {isGenerating && (
+        <TreeBuildingLoader subjectHint={subjectTitle.trim() || undefined} />
+      )}
+    </AnimatePresence>
+  );
+
   if (isPage) {
     if (!open) return null;
     return (
-      <section className="relative z-10 flex w-full items-center justify-center px-4 py-8 sm:px-6">
-        {cardContent}
-      </section>
+      <>
+        <section className="relative z-10 flex w-full items-center justify-center px-4 py-8 sm:px-6">
+          {cardContent}
+        </section>
+        {loaderOverlay}
+      </>
     );
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            aria-hidden="true"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => {
-              if (!isGenerating) onClose();
-            }}
-            className="absolute inset-0 bg-black/75 backdrop-blur-xs"
-          />
-          {cardContent}
-        </div>
-      )}
-    </AnimatePresence>
+    <>
+      <AnimatePresence>
+        {open && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => {
+                if (!isGenerating) onClose();
+              }}
+              className="absolute inset-0 bg-black/75 backdrop-blur-xs"
+            />
+            {cardContent}
+          </div>
+        )}
+      </AnimatePresence>
+      {loaderOverlay}
+    </>
   );
 }

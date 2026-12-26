@@ -12,6 +12,9 @@ import {
 
 export const runtime = 'nodejs';
 
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const UPSTREAM_TIMEOUT_MS = 30000;
+
 const requestSchema = z.object({
   outline: z.string({ error: 'Outline text is required.' }),
   subjectTitle: z.string().max(120).optional(),
@@ -97,7 +100,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-helium';
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
 
   const userPrompt = subjectTitle
     ? `Preferred subject title: ${subjectTitle}\n\nRaw outline:\n${trimmedOutline}`
@@ -107,24 +110,46 @@ export async function POST(req: NextRequest) {
   const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const interaction = await ai.interactions.create({
-        model,
-        input: userPrompt,
-        system_instruction: LEARNING_TREE_SYSTEM_INSTRUCTION,
-        store: false,
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: GENERATED_TREE_RESPONSE_SCHEMA,
-        },
-      });
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model,
+          input: userPrompt,
+          system_instruction: LEARNING_TREE_SYSTEM_INSTRUCTION,
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: GENERATED_TREE_RESPONSE_SCHEMA,
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error('UPSTREAM_TIMEOUT')),
+            UPSTREAM_TIMEOUT_MS
+          );
+        }),
+      ]);
 
       outputText = interaction.output_text?.trim() ?? '';
       break;
     } catch (error) {
       const { status, message } = getErrorStatusAndCode(error);
       const lower = message.toLowerCase();
+
+      if (message === 'UPSTREAM_TIMEOUT') {
+        if (attempt < maxAttempts) {
+          continue;
+        }
+        return NextResponse.json(
+          {
+            error:
+              'The AI took too long to respond while organizing your outline. Please try again.',
+          },
+          { status: 504 }
+        );
+      }
 
       if (
         status === 403 ||
@@ -172,6 +197,8 @@ export async function POST(req: NextRequest) {
         },
         { status: 502 }
       );
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   }
 
