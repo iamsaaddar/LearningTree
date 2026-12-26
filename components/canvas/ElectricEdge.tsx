@@ -4,10 +4,6 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { EdgeProps } from '@xyflow/react';
 import type { LearningTreeFlowEdge } from '@/lib/tree-layout';
 
-/**
- * Generates an organic descending Bezier root curve flaring from the parent's
- * bottom vertex cleanly down into the child's top vertex.
- */
 function buildRootPath(
   sourceX: number,
   sourceY: number,
@@ -30,9 +26,7 @@ function buildSpinePath(
 }
 
 /**
- * Streamlined GPU-friendly electric pathway edge.
- * Uses shared SVG gradients (zero per-edge <defs>) and minimal layered paths
- * so panning/zooming stays smooth even on fully expanded trees.
+ * Minimalist monochrome pathway edges (black, white, and grey).
  */
 function ElectricEdgeComponent({
   sourceX,
@@ -53,7 +47,7 @@ function ElectricEdgeComponent({
 
     if (prev !== 'completed' && status === 'completed') {
       const onTimer = window.setTimeout(() => setSurging(true), 0);
-      const offTimer = window.setTimeout(() => setSurging(false), 420);
+      const offTimer = window.setTimeout(() => setSurging(false), 400);
       return () => {
         window.clearTimeout(onTimer);
         window.clearTimeout(offTimer);
@@ -68,12 +62,12 @@ function ElectricEdgeComponent({
 
   const arrowColor =
     status === 'completed'
-      ? '#22D3EE'
+      ? '#FAFAFA'
       : status === 'in_progress'
-        ? '#38BDF8'
-        : '#334155';
+        ? '#8C8C8C'
+        : '#333333';
 
-  const arrowPoints = `${targetX - 9},${targetY - 4.5} ${targetX},${targetY} ${targetX - 9},${targetY + 4.5}`;
+  const arrowPoints = `${targetX - 9},${targetY - 4.2} ${targetX},${targetY} ${targetX - 9},${targetY + 4.2}`;
 
   return (
     <g className="react-flow__edge-custom pointer-events-none">
@@ -81,11 +75,10 @@ function ElectricEdgeComponent({
         <path
           d={edgePath}
           fill="none"
-          stroke="#334155"
-          strokeWidth={kind === 'spine' ? 1.5 : 1.35}
+          stroke="#2E2E2E"
+          strokeWidth={kind === 'spine' ? 1.25 : 1.15}
           strokeDasharray={kind === 'root' ? '4 4' : undefined}
           strokeLinecap="round"
-          opacity={0.85}
         />
       )}
 
@@ -94,67 +87,54 @@ function ElectricEdgeComponent({
           <path
             d={edgePath}
             fill="none"
-            stroke="#3B82F6"
-            strokeWidth={kind === 'spine' ? 6.5 : 5.5}
+            stroke="#5C5C5C"
+            strokeWidth={kind === 'spine' ? 1.6 : 1.4}
             strokeLinecap="round"
-            opacity={0.16}
           />
           <path
             d={edgePath}
             fill="none"
-            stroke="url(#lt-edge-grad-in_progress)"
-            strokeWidth={kind === 'spine' ? 2.2 : 1.9}
+            stroke="#D4D4D4"
+            strokeWidth={1.15}
             strokeLinecap="round"
-            opacity={0.9}
-          />
-          <path
-            d={edgePath}
-            fill="none"
-            stroke="#93C5FD"
-            strokeWidth={1.3}
-            strokeLinecap="round"
-            className="lt-edge-pulse-flow"
-            opacity={0.78}
+            className="lt-line-flow-progress"
+            opacity={0.75}
           />
         </>
       )}
 
       {status === 'completed' && (
         <>
-          {/* Wide soft ambient halo without expensive CSS blur/filter */}
           <path
             d={edgePath}
             fill="none"
-            stroke="#22D3EE"
-            strokeWidth={kind === 'spine' ? 10 : 8.5}
+            stroke="#FFFFFF"
+            strokeWidth={kind === 'spine' ? 6 : 5}
             strokeLinecap="round"
-            opacity={0.16}
+            opacity={0.07}
           />
-          {/* Crisp luminous conduit */}
           <path
             d={edgePath}
             fill="none"
-            stroke="url(#lt-edge-grad-completed)"
-            strokeWidth={kind === 'spine' ? 2.8 : 2.4}
+            stroke="#E5E5E5"
+            strokeWidth={kind === 'spine' ? 2 : 1.75}
             strokeLinecap="round"
           />
-          {/* Single smooth inner electric current */}
           <path
             d={edgePath}
             fill="none"
-            stroke="#E0F2FE"
-            strokeWidth={1.35}
+            stroke="#FFFFFF"
+            strokeWidth={1.25}
             strokeLinecap="round"
-            className="lt-electric-filament"
-            opacity={0.9}
+            className="lt-line-flow-active"
+            opacity={0.85}
           />
-          {/* One-shot power surge when freshly completed */}
           {surging && (
             <path
               d={edgePath}
               fill="none"
               stroke="#FFFFFF"
-              strokeWidth={3.5}
+              strokeWidth={3}
               strokeLinecap="round"
               pathLength={100}
               className="lt-surge-burst"
@@ -163,14 +143,7 @@ function ElectricEdgeComponent({
         </>
       )}
 
-      {/* Horizontal Spine Directional Arrowhead */}
-      {kind === 'spine' && (
-        <polygon
-          points={arrowPoints}
-          fill={arrowColor}
-          opacity={status === 'unstarted' ? 0.85 : 1}
-        />
-      )}
+      {kind === 'spine' && <polygon points={arrowPoints} fill={arrowColor} />}
     </g>
   );
 }

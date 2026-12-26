@@ -49,7 +49,6 @@ export function ViewportShell() {
     (state) => state.createTreeFromOutline
   );
 
-  // Single O(N) derivation shared between TopRightHud and LearningTreeCanvas
   const snapshot = useMemo(() => buildTreeSnapshot(activeTree), [activeTree]);
 
   const notify = useCallback(
@@ -85,7 +84,7 @@ export function ViewportShell() {
   const handleTreeGenerated = useCallback(
     (tree: Parameters<typeof createTreeFromOutline>[0]) => {
       createTreeFromOutline(tree);
-      notify(`Created ${tree.subjectTitle} — click any topic to expand`);
+      notify(`Created ${tree.subjectTitle}`);
     },
     [createTreeFromOutline, notify]
   );
@@ -94,26 +93,7 @@ export function ViewportShell() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden lt-blueprint-grid">
-        {/* Crisp blueprint viewport corner brackets */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 left-3 z-30 h-4 w-4 border-t border-l border-[#38BDF8]/30"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 z-30 h-4 w-4 border-t border-r border-[#38BDF8]/30"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 z-30 h-4 w-4 border-b border-l border-[#38BDF8]/30"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 right-3 z-30 h-4 w-4 border-b border-r border-[#38BDF8]/30"
-        />
-
-        {/* Show workspace HUD and canvas only when the user has stored data */}
+      <main className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden lt-mono-grid">
         {hasStoredTree && activeTree && (
           <>
             <TopLeftHud
@@ -141,7 +121,6 @@ export function ViewportShell() {
           </>
         )}
 
-        {/* First-time users (no saved data) land directly on the outline prompt */}
         {hydrated && !activeTree && (
           <OutlineModal
             open
@@ -151,7 +130,6 @@ export function ViewportShell() {
           />
         )}
 
-        {/* Ephemeral Toast Notification */}
         <AnimatePresence>
           {toast && (
             <motion.div
@@ -162,20 +140,20 @@ export function ViewportShell() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className={`lt-tooltip-glass fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 rounded-lg px-3.5 py-2.5 font-mono text-xs shadow-[0_12px_32px_rgba(0,0,0,0.62)] ${
+              className={`lt-elevated fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 rounded-lg px-3.5 py-2.5 font-mono text-xs ${
                 toast.tone === 'error'
-                  ? 'border-red-500/40 text-red-200'
-                  : 'border-[#22D3EE]/35 text-[#E0F2FE]'
+                  ? 'border-[#525252] text-[#FAFAFA]'
+                  : 'border-[#333333] text-[#E5E5E5]'
               }`}
             >
               {toast.tone === 'error' ? (
                 <AlertCircle
-                  className="h-3.5 w-3.5 shrink-0 text-red-400"
+                  className="h-3.5 w-3.5 shrink-0 text-[#A3A3A3]"
                   aria-hidden="true"
                 />
               ) : (
                 <CheckCircle2
-                  className="h-3.5 w-3.5 shrink-0 text-[#22D3EE]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#FAFAFA]"
                   aria-hidden="true"
                 />
               )}

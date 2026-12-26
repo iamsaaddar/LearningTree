@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertCircle, GitBranch, Loader2, Sparkles, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2, X } from 'lucide-react';
 import type { LearningTree } from '@/types/learning-tree';
 import { learningTreeSchema } from '@/lib/tree-status';
 
@@ -138,32 +138,28 @@ export function OutlineModal({
       role={isPage ? 'region' : 'dialog'}
       aria-modal={isPage ? undefined : true}
       aria-labelledby="outline-modal-title"
-      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+      initial={{ opacity: 0, y: 12, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 6, scale: 0.985 }}
+      exit={{ opacity: 0, y: 6, scale: 0.99 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      className="lt-tooltip-glass relative z-10 w-full max-w-xl rounded-xl p-5 sm:p-6 shadow-[0_28px_72px_rgba(0,0,0,0.82)]"
+      className="lt-elevated relative z-10 w-full max-w-xl rounded-xl p-6 sm:p-8"
     >
-      {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           {isPage && (
-            <div className="mb-3 flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
-              <span className="font-sans text-xs font-semibold uppercase tracking-[0.08em] text-[#E2E8F0]">
-                LearningTree
-              </span>
-            </div>
+            <p className="mb-3 font-sans text-xs font-medium tracking-wide text-[#737373]">
+              LearningTree
+            </p>
           )}
-          <h2
+          <h1
             id="outline-modal-title"
-            className="font-sans text-xl sm:text-2xl font-semibold tracking-tight text-[#F1F5F9]"
+            className="font-sans text-2xl sm:text-[28px] font-semibold tracking-tight text-[#FAFAFA] [text-wrap:balance]"
           >
-            {isPage ? 'Build your learning tree' : 'New Subject Outline'}
-          </h2>
-          <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#94A3B8]">
-            Paste a raw syllabus or topic list. Course codes, CLOs, and fluff
-            are stripped automatically into a sequenced skill tree.
+            {isPage ? 'Build your learning tree' : 'New subject outline'}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#A3A3A3]">
+            Paste a syllabus or topic list. It will be organized into an ordered
+            skill tree you can expand and track.
           </p>
         </div>
 
@@ -173,22 +169,21 @@ export function OutlineModal({
             onClick={onClose}
             disabled={isGenerating}
             aria-label="Close modal"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#132536] hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] disabled:cursor-not-allowed disabled:opacity-40 shrink-0"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[#737373] transition-colors hover:bg-[#222222] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-40 shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Paste Outline Form */}
-      <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-3.5">
+      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <div>
           <label
             htmlFor="subject-title-input"
-            className="mb-1.5 flex items-center justify-between font-mono text-[10.5px] uppercase tracking-wider text-[#94A3B8]"
+            className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#D4D4D4]"
           >
-            <span>Subject Title</span>
-            <span className="text-[#64748B]">Optional</span>
+            <span>Subject title</span>
+            <span className="font-normal text-[#737373]">Optional</span>
           </label>
           <input
             id="subject-title-input"
@@ -197,8 +192,8 @@ export function OutlineModal({
             onChange={(e) => setSubjectTitle(e.target.value)}
             disabled={isGenerating}
             maxLength={120}
-            placeholder="Auto-detected if left blank (e.g., Operating Systems)"
-            className="w-full rounded-lg border border-[#334155] bg-[#080F17] px-3 py-2 text-sm text-[#F1F5F9] placeholder:text-[#475569] transition-colors focus:border-[#22D3EE] focus:outline-none focus:ring-1 focus:ring-[#22D3EE]/60 disabled:opacity-60"
+            placeholder="Operating Systems"
+            className="w-full rounded-lg border border-[#2E2E2E] bg-[#0C0C0C] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#525252] transition-colors focus:border-[#FAFAFA] focus:outline-none disabled:opacity-60"
           />
         </div>
 
@@ -206,9 +201,9 @@ export function OutlineModal({
           <div className="mb-1.5 flex items-center justify-between">
             <label
               htmlFor="outline-textarea"
-              className="font-mono text-[10.5px] uppercase tracking-wider text-[#94A3B8]"
+              className="text-xs font-medium text-[#D4D4D4]"
             >
-              Raw Outline or Syllabus
+              Outline or syllabus
             </label>
             <button
               type="button"
@@ -217,9 +212,9 @@ export function OutlineModal({
                 setError(null);
               }}
               disabled={isGenerating}
-              className="cursor-pointer font-mono text-[10.5px] text-[#38BDF8] transition-colors hover:text-[#22D3EE] focus-visible:outline-none focus-visible:underline disabled:opacity-40"
+              className="cursor-pointer text-xs text-[#A3A3A3] underline decoration-[#404040] underline-offset-4 transition-colors hover:text-[#FAFAFA] hover:decoration-[#FAFAFA] focus-visible:outline-none focus-visible:text-[#FAFAFA] disabled:opacity-40"
             >
-              Insert sample syllabus
+              Use sample syllabus
             </button>
           </div>
           <textarea
@@ -238,23 +233,21 @@ export function OutlineModal({
             }}
             disabled={isGenerating}
             rows={8}
-            placeholder="Paste weeks, chapters, bullet points, or a messy syllabus..."
-            className="w-full resize-none rounded-lg border border-[#334155] bg-[#080F17] px-3 py-2.5 font-mono text-xs leading-relaxed text-[#E2E8F0] placeholder:text-[#475569] transition-colors focus:border-[#22D3EE] focus:outline-none focus:ring-1 focus:ring-[#22D3EE]/60 disabled:opacity-60"
+            placeholder="Paste weeks, chapters, bullet points, or a full syllabus..."
+            className="w-full resize-none rounded-lg border border-[#2E2E2E] bg-[#0C0C0C] px-3.5 py-3 font-mono text-xs leading-relaxed text-[#E5E5E5] placeholder:text-[#525252] transition-colors focus:border-[#FAFAFA] focus:outline-none disabled:opacity-60"
           />
-          <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] tabular-nums">
-            <span className="text-[#64748B]">
-              Tip: press Ctrl/⌘ + Enter to generate
-            </span>
+          <div className="mt-2 flex items-center justify-between text-[11px] tabular-nums">
+            <span className="text-[#737373]">Press Ctrl/⌘ + Enter to submit</span>
             <span
               className={
                 isTooLong
-                  ? 'text-red-400'
+                  ? 'font-mono text-[#FAFAFA]'
                   : isTooShort
-                    ? 'text-amber-400'
-                    : 'text-[#64748B]'
+                    ? 'font-mono text-[#A3A3A3]'
+                    : 'font-mono text-[#737373]'
               }
             >
-              {trimmedLength.toLocaleString()} / {MAX_LENGTH.toLocaleString()} chars
+              {trimmedLength.toLocaleString()} / {MAX_LENGTH.toLocaleString()}
             </span>
           </div>
         </div>
@@ -262,10 +255,10 @@ export function OutlineModal({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-500/35 bg-red-950/35 px-3 py-2.5 text-xs leading-relaxed text-red-200"
+            className="flex items-start gap-2 rounded-lg border border-[#404040] bg-[#1A1A1A] px-3.5 py-2.5 text-xs leading-relaxed text-[#FAFAFA]"
           >
             <AlertCircle
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A3A3A3]"
               aria-hidden="true"
             />
             <span>{error}</span>
@@ -275,23 +268,17 @@ export function OutlineModal({
         <button
           type="submit"
           disabled={isGenerating || trimmedLength === 0 || isTooLong}
-          className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#22D3EE]/70 bg-[#071A26] px-5 py-2.5 font-mono text-xs font-medium uppercase tracking-wider text-[#E0F2FE] shadow-[0_0_22px_rgba(34,211,238,0.22)] transition-all duration-150 hover:border-[#22D3EE] hover:bg-[#0B283A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] disabled:cursor-not-allowed disabled:opacity-55"
+          className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 font-sans text-sm font-medium text-[#0A0A0A] transition-colors duration-150 hover:bg-[#E5E5E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFAFA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141414] disabled:cursor-not-allowed disabled:bg-[#262626] disabled:text-[#737373]"
         >
           {isGenerating ? (
             <>
-              <Loader2
-                className="h-3.5 w-3.5 animate-spin text-[#22D3EE]"
-                aria-hidden="true"
-              />
-              <span>Analyzing &amp; Building Tree...</span>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Building tree...</span>
             </>
           ) : (
             <>
-              <Sparkles
-                className="h-3.5 w-3.5 text-[#22D3EE]"
-                aria-hidden="true"
-              />
-              <span>Generate Learning Tree</span>
+              <span>Generate learning tree</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </>
           )}
         </button>
@@ -321,7 +308,7 @@ export function OutlineModal({
             onClick={() => {
               if (!isGenerating) onClose();
             }}
-            className="absolute inset-0 bg-[#05090F]/80 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/75 backdrop-blur-xs"
           />
           {cardContent}
         </div>

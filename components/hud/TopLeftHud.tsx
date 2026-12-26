@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   Download,
-  GitBranch,
   Plus,
   RotateCcw,
   Trash2,
@@ -45,12 +44,10 @@ function TopLeftHudComponent({
   );
   const exportTree = useLearningTreeStore((state) => state.exportTree);
 
-  // Only subscribe to the full trees map while the menu is open
   const treesForMenu = useLearningTreeStore((state) =>
     dropdownOpen ? state.trees : null
   );
 
-  // Only compute sorted rows + per-tree progress while the dropdown is actually open
   const savedRows = useMemo(() => {
     if (!treesForMenu) return [];
     return Object.values(treesForMenu)
@@ -118,7 +115,7 @@ function TopLeftHudComponent({
       return;
     }
     downloadTreeBackup(target, serialized);
-    onNotify(`Exported ${title} backup JSON`);
+    onNotify(`Exported ${title} JSON`);
   };
 
   const handleDeleteClick = (
@@ -141,26 +138,23 @@ function TopLeftHudComponent({
 
   return (
     <div ref={containerRef} className="absolute top-4 left-4 sm:top-6 sm:left-6 z-30">
-      <header className="lt-hud-glass flex items-center gap-2.5 sm:gap-3 rounded-lg px-2.5 py-2 sm:px-3 sm:py-2">
+      <header className="lt-panel flex items-center gap-2.5 sm:gap-3 rounded-lg px-2.5 py-2 sm:px-3">
         <button
           type="button"
           onClick={onOpenNewOutline}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#22D3EE]/40 bg-[#082032] px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#E0F2FE] transition-colors duration-150 hover:border-[#22D3EE] hover:bg-[#0C2F47] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] whitespace-nowrap shrink-0"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#FAFAFA] px-3 py-1.5 font-sans text-xs font-medium text-[#0A0A0A] transition-colors duration-150 hover:bg-[#E5E5E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFAFA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212] whitespace-nowrap shrink-0"
         >
-          <Plus className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span>New Outline</span>
         </button>
 
-        <div className="hidden sm:flex items-center gap-2 pr-0.5">
-          <GitBranch className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
-          <span className="font-sans text-xs font-semibold tracking-[0.08em] uppercase text-[#F1F5F9] whitespace-nowrap shrink-0">
-            LearningTree
-          </span>
-        </div>
+        <span className="hidden sm:inline font-sans text-sm font-semibold tracking-tight text-[#FAFAFA] whitespace-nowrap shrink-0">
+          LearningTree
+        </span>
 
         {hydrated && treeCount > 0 && (
           <>
-            <span aria-hidden="true" className="h-4 w-px bg-[#243244]" />
+            <span aria-hidden="true" className="h-4 w-px bg-[#262626]" />
             <button
               type="button"
               onClick={() => {
@@ -169,13 +163,13 @@ function TopLeftHudComponent({
               }}
               aria-expanded={dropdownOpen}
               aria-haspopup="menu"
-              className="inline-flex max-w-[110px] sm:max-w-[200px] cursor-pointer items-center gap-1.5 rounded-md px-1.5 sm:px-2 py-1.5 font-mono text-[11px] uppercase tracking-wide text-[#CBD5E1] transition-colors duration-150 hover:bg-[#0E2233] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+              className="inline-flex max-w-[120px] sm:max-w-[200px] cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 font-sans text-xs font-medium text-[#A3A3A3] transition-colors duration-150 hover:bg-[#1C1C1C] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]"
             >
               <span className="truncate">{activeTitle ?? 'Subjects'}</span>
               <ChevronDown
                 className={cn(
-                  'h-3.5 w-3.5 shrink-0 text-[#64748B] transition-transform duration-150',
-                  dropdownOpen && 'rotate-180 text-[#22D3EE]'
+                  'h-3.5 w-3.5 shrink-0 text-[#737373] transition-transform duration-150',
+                  dropdownOpen && 'rotate-180 text-[#FAFAFA]'
                 )}
                 aria-hidden="true"
               />
@@ -184,21 +178,20 @@ function TopLeftHudComponent({
         )}
       </header>
 
-      {/* Multi-Subject Switcher Dropdown */}
       <AnimatePresence>
         {dropdownOpen && hydrated && (
           <motion.div
             role="menu"
             aria-label="Saved subjects"
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            initial={{ opacity: 0, y: -6, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            exit={{ opacity: 0, y: -4, scale: 0.985 }}
             transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-            className="lt-tooltip-glass mt-2 w-72 sm:w-80 overflow-hidden rounded-xl shadow-[0_20px_52px_rgba(0,0,0,0.72)]"
+            className="lt-elevated mt-2 w-72 sm:w-80 overflow-hidden rounded-xl"
           >
-            <div className="flex items-center justify-between border-b border-[#38BDF8]/12 px-3.5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
-              <span>Saved Subjects</span>
-              <span className="tabular-nums text-[#64748B]">{savedRows.length}</span>
+            <div className="flex items-center justify-between border-b border-[#262626] px-3.5 py-2.5 text-xs text-[#737373]">
+              <span>Subjects</span>
+              <span className="font-mono tabular-nums">{savedRows.length}</span>
             </div>
 
             <div className="max-h-64 overflow-y-auto py-1">
@@ -211,39 +204,39 @@ function TopLeftHudComponent({
                     key={tree.id}
                     className={cn(
                       'group flex items-center gap-2 px-3 py-2 transition-colors',
-                      isActive ? 'bg-[#082032]/90' : 'hover:bg-[#0B1926]/80'
+                      isActive ? 'bg-[#1C1C1C]' : 'hover:bg-[#171717]'
                     )}
                   >
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => handleSelectSubject(tree.id)}
-                      className="min-w-0 flex-1 cursor-pointer rounded text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
+                      className="min-w-0 flex-1 cursor-pointer rounded text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={cn(
-                            'truncate font-sans text-xs font-semibold uppercase tracking-wide',
-                            isActive ? 'text-[#22D3EE]' : 'text-[#E2E8F0]'
+                            'truncate font-sans text-xs font-medium',
+                            isActive ? 'text-[#FAFAFA]' : 'text-[#A3A3A3]'
                           )}
                         >
                           {tree.subjectTitle}
                         </span>
-                        <span className="font-mono text-[10px] tabular-nums text-[#94A3B8] shrink-0">
+                        <span className="font-mono text-[10.5px] tabular-nums text-[#737373] shrink-0">
                           {progress.percentage}%
                         </span>
                       </div>
 
                       <div className="mt-1.5 flex items-center gap-2">
-                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1E293B]">
+                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#262626]">
                           <div
-                            className="h-full origin-left rounded-full bg-[#22D3EE] transition-transform duration-200"
+                            className="h-full origin-left rounded-full bg-[#FAFAFA] transition-transform duration-200"
                             style={{
                               transform: `scaleX(${progress.percentage / 100})`,
                             }}
                           />
                         </div>
-                        <span className="font-mono text-[9.5px] tabular-nums text-[#64748B] shrink-0">
+                        <span className="font-mono text-[10px] tabular-nums text-[#737373] shrink-0">
                           {progress.completedCount}/{progress.totalCount}
                         </span>
                       </div>
@@ -257,7 +250,7 @@ function TopLeftHudComponent({
                         }
                         title={`Export ${tree.subjectTitle} as JSON`}
                         aria-label={`Export ${tree.subjectTitle} as JSON`}
-                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#132536] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#737373] transition-colors hover:bg-[#262626] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -269,7 +262,7 @@ function TopLeftHudComponent({
                         }
                         title={`Reset progress for ${tree.subjectTitle}`}
                         aria-label={`Reset progress for ${tree.subjectTitle}`}
-                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#132536] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
+                        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#737373] transition-colors hover:bg-[#262626] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -290,10 +283,10 @@ function TopLeftHudComponent({
                             : `Delete ${tree.subjectTitle}`
                         }
                         className={cn(
-                          'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]',
+                          'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]',
                           isConfirming
-                            ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
-                            : 'text-[#64748B] hover:bg-[#132536] hover:text-red-400'
+                            ? 'bg-[#FAFAFA] text-[#0A0A0A] hover:bg-[#E5E5E5]'
+                            : 'text-[#737373] hover:bg-[#262626] hover:text-[#FAFAFA]'
                         )}
                       >
                         {isConfirming ? (
@@ -308,7 +301,7 @@ function TopLeftHudComponent({
               })}
             </div>
 
-            <div className="flex flex-col gap-0.5 border-t border-[#38BDF8]/12 p-1.5">
+            <div className="border-t border-[#262626] p-1.5">
               <button
                 type="button"
                 role="menuitem"
@@ -316,10 +309,10 @@ function TopLeftHudComponent({
                   setDropdownOpen(false);
                   onOpenNewOutline();
                 }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-mono text-[11px] uppercase tracking-wide text-[#E0F2FE] transition-colors hover:bg-[#0B283A] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-sans text-xs font-medium text-[#E5E5E5] transition-colors hover:bg-[#1C1C1C] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]"
               >
-                <Plus className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
-                <span>New Outline</span>
+                <Plus className="h-3.5 w-3.5 text-[#A3A3A3]" aria-hidden="true" />
+                <span>New outline</span>
               </button>
             </div>
           </motion.div>

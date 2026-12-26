@@ -3,7 +3,6 @@
 import { memo } from 'react';
 import { useViewport } from '@xyflow/react';
 import { ChevronsDownUp, ChevronsUpDown, Maximize2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 interface BottomLeftHudProps {
   hasAnyExpandable: boolean;
@@ -14,15 +13,12 @@ interface BottomLeftHudProps {
   onFitToCanvas: () => void;
 }
 
-/**
- * Isolated viewport leaf component: owns `useViewport()` so 60fps pan/zoom
- * updates only re-render the numeric zoom label—never the canvas or nodes.
- */
 function ZoomReadout() {
   const { zoom } = useViewport();
   return (
-    <span className="whitespace-nowrap shrink-0 text-[#94A3B8]">
-      Zoom <span className="text-[#F1F5F9]">{Math.round(zoom * 100)}%</span>
+    <span className="whitespace-nowrap shrink-0 text-[#737373]">
+      Zoom{' '}
+      <span className="font-mono text-[#E5E5E5]">{Math.round(zoom * 100)}%</span>
     </span>
   );
 }
@@ -38,24 +34,22 @@ function BottomLeftHudComponent({
   return (
     <nav
       aria-label="Canvas controls"
-      className="lt-hud-glass absolute bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex items-center gap-2 sm:gap-2.5 rounded-lg px-3 py-2 font-mono text-[11px] sm:text-xs tabular-nums"
+      className="lt-panel absolute bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex items-center gap-2 sm:gap-2.5 rounded-lg px-3 py-2 text-xs tabular-nums"
     >
       <ZoomReadout />
 
       {hasAnyExpandable && (
         <>
-          <span aria-hidden="true" className="h-3.5 w-px bg-[#243244]" />
+          <span aria-hidden="true" className="h-3.5 w-px bg-[#262626]" />
 
           <button
             type="button"
             onClick={onExpandAll}
             disabled={allExpanded}
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[#CBD5E1] transition-colors duration-150 hover:bg-[#0E2233] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#CBD5E1]'
-            )}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[#A3A3A3] transition-colors duration-150 hover:bg-[#1C1C1C] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA] whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#A3A3A3]"
           >
             <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Expand All</span>
+            <span className="hidden sm:inline">Expand all</span>
             <span className="sm:hidden">Expand</span>
           </button>
 
@@ -63,26 +57,24 @@ function BottomLeftHudComponent({
             type="button"
             onClick={onCollapseAll}
             disabled={!anyExpanded}
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[#CBD5E1] transition-colors duration-150 hover:bg-[#0E2233] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#CBD5E1]'
-            )}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[#A3A3A3] transition-colors duration-150 hover:bg-[#1C1C1C] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA] whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#A3A3A3]"
           >
             <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Collapse All</span>
+            <span className="hidden sm:inline">Collapse all</span>
             <span className="sm:hidden">Collapse</span>
           </button>
         </>
       )}
 
-      <span aria-hidden="true" className="h-3.5 w-px bg-[#243244]" />
+      <span aria-hidden="true" className="h-3.5 w-px bg-[#262626]" />
 
       <button
         type="button"
         onClick={onFitToCanvas}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[#E2E8F0] transition-colors duration-150 hover:bg-[#0E2233] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] whitespace-nowrap shrink-0"
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 text-[#E5E5E5] transition-colors duration-150 hover:bg-[#1C1C1C] hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA] whitespace-nowrap shrink-0"
       >
         <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="hidden sm:inline">Fit View</span>
+        <span className="hidden sm:inline">Fit view</span>
         <span className="sm:hidden">Fit</span>
       </button>
     </nav>

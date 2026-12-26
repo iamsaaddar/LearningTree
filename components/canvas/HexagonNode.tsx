@@ -19,17 +19,6 @@ function buildHexPoints(w: number, h: number, inset: number): string {
   return `${cx},${topY} ${rightX},${upperY} ${rightX},${lowerY} ${cx},${bottomY} ${leftX},${lowerY} ${leftX},${upperY}`;
 }
 
-function buildSpecularPoints(w: number, h: number, inset: number): string {
-  const cx = w / 2;
-  const topY = inset;
-  const upperY = h * 0.25 + inset * 0.44;
-  const midY = h * 0.44;
-  const leftX = inset;
-  const rightX = w - inset;
-
-  return `${cx},${topY} ${rightX},${upperY} ${rightX},${midY} ${leftX},${midY} ${leftX},${upperY}`;
-}
-
 function buildMiniHexPoints(cx: number, cy: number, rx: number, ry: number): string {
   return `${cx},${cy - ry} ${cx + rx},${cy - ry * 0.48} ${cx + rx},${cy + ry * 0.48} ${cx},${cy + ry} ${cx - rx},${cy + ry * 0.48} ${cx - rx},${cy - ry * 0.48}`;
 }
@@ -59,7 +48,7 @@ function CollapsedRootStub({
       onClick={onExpand}
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={`Expand ${count} sub-topics under ${title}`}
-      className="nodrag nopan group/stub absolute top-full left-1/2 -translate-x-1/2 cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] rounded-md"
+      className="nodrag nopan group/stub absolute top-full left-1/2 -translate-x-1/2 cursor-pointer rounded-md border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA]"
       style={{ width: svgWidth, height: svgHeight }}
     >
       <svg
@@ -77,19 +66,18 @@ function CollapsedRootStub({
               <path
                 d={d}
                 fill="none"
-                stroke="#475569"
-                strokeWidth="1.25"
+                stroke="#3A3A3A"
+                strokeWidth="1.2"
                 strokeDasharray="3.5 3.5"
                 strokeLinecap="round"
-                className="transition-colors duration-150 group-hover/stub:stroke-[#22D3EE]"
-                opacity="0.82"
+                className="transition-colors duration-150 group-hover/stub:stroke-[#FAFAFA]"
               />
               <polygon
                 points={buildMiniHexPoints(tx, 43, 10, 11.5)}
-                fill="#0B131D"
-                stroke="#334155"
-                strokeWidth="1.15"
-                className="transition-colors duration-150 group-hover/stub:stroke-[#22D3EE]"
+                fill="#111111"
+                stroke="#303030"
+                strokeWidth="1.1"
+                className="transition-colors duration-150 group-hover/stub:stroke-[#FAFAFA]"
               />
             </g>
           );
@@ -116,7 +104,6 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
     data.height,
     data.level === 0 ? 11.5 : data.level === 1 ? 9.5 : 8
   );
-  const specularPoints = buildSpecularPoints(data.width, data.height, 5.5);
 
   const handleBodyClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
@@ -147,7 +134,6 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
       ? 'url(#lt-hex-fill-in_progress)'
       : 'url(#lt-hex-fill-unstarted)';
 
-  // Position top-right completion badge cleanly on the upper-right facet edge
   const badgeSize =
     data.level === 0 ? 'h-6 w-6' : data.level === 1 ? 'h-5.5 w-5.5' : 'h-5 w-5';
   const checkSize = data.level === 0 ? 'h-3.5 w-3.5' : 'h-3 w-3';
@@ -159,22 +145,11 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={cn(
-        'lt-hex-node relative select-none transition-transform duration-150 ease-out',
-        hovered && 'scale-[1.03]'
+        'relative select-none transition-transform duration-150 ease-out',
+        hovered && 'scale-[1.025]'
       )}
       style={{ width: data.width, height: data.height }}
     >
-      {/* Zero-cost GPU radial glow halo (replaces expensive CSS SVG drop-shadow filters) */}
-      {(isCompleted || isInProgress) && (
-        <div
-          aria-hidden="true"
-          className={cn(
-            'pointer-events-none absolute -inset-5 rounded-full transition-opacity duration-300',
-            isCompleted ? 'lt-hex-halo-completed' : 'lt-hex-halo-in-progress'
-          )}
-        />
-      )}
-
       {/* Connection Handles aligned with hexagon facets & vertices */}
       {data.hasIncomingSpine && (
         <Handle
@@ -209,7 +184,7 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         />
       )}
 
-      {/* Crisp Double-Bordered Pointy-Top Hexagon SVG */}
+      {/* Minimalist Double-Bordered Pointy-Top Hexagon */}
       <svg
         width={data.width}
         height={data.height}
@@ -217,47 +192,38 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-visible"
       >
-        {/* Outer body fill + luminous stroke */}
         <polygon
           points={outerPoints}
           fill={fillUrl}
           stroke={strokeUrl}
-          strokeWidth={isCompleted ? 2.2 : isInProgress ? 2 : 1.5}
+          strokeWidth={isCompleted ? 1.85 : isInProgress ? 1.5 : 1.25}
           strokeLinejoin="round"
         />
 
-        {/* Upper glass facet specular highlight */}
-        <polygon
-          points={specularPoints}
-          fill="url(#lt-hex-specular)"
-          opacity={isCompleted ? 0.9 : isInProgress ? 0.65 : 0.25}
-        />
-
-        {/* Secondary inset HUD ring */}
         <polygon
           points={innerPoints}
           fill="none"
           stroke={
             isCompleted
-              ? '#E0F2FE'
+              ? '#FAFAFA'
               : isInProgress
-                ? '#7DD3FC'
+                ? '#A3A3A3'
                 : hovered
-                  ? '#64748B'
-                  : '#334155'
+                  ? '#525252'
+                  : '#262626'
           }
-          strokeWidth={data.level === 0 ? 1.1 : 0.9}
+          strokeWidth={0.85}
           strokeLinejoin="round"
-          opacity={isCompleted ? 0.34 : isInProgress ? 0.28 : 0.22}
+          opacity={isCompleted ? 0.22 : isInProgress ? 0.18 : 0.7}
         />
 
-        {/* Bottom vertex glowing anchor on active expanded nodes */}
+        {/* Minimal anchor dot on expanded active parent */}
         {data.hasChildren && data.expanded && (isInProgress || isCompleted) && (
           <circle
             cx={data.width / 2}
             cy={data.height - 4}
-            r={isCompleted ? 3 : 2.5}
-            fill={isCompleted ? '#E0F2FE' : '#38BDF8'}
+            r={2.5}
+            fill={isCompleted ? '#FAFAFA' : '#A3A3A3'}
           />
         )}
       </svg>
@@ -279,20 +245,20 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
           clipPath: 'polygon(50% 3%, 97% 26%, 97% 74%, 50% 97%, 3% 74%, 3% 26%)',
         }}
         className={cn(
-          'nodrag nopan relative z-10 flex h-full w-full flex-col items-center justify-center px-3.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE]/85',
+          'nodrag nopan relative z-10 flex h-full w-full flex-col items-center justify-center px-3.5 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FAFAFA]',
           data.hasChildren ? 'cursor-pointer' : 'cursor-default'
         )}
       >
         {showIndex && (
           <span
             className={cn(
-              'mb-1 font-mono font-medium tracking-[0.12em] tabular-nums leading-none',
-              data.level === 0 ? 'text-[11px]' : 'text-[9.5px]',
-              isCompleted && 'text-[#7DD3FC]',
-              isInProgress && 'text-[#60A5FA]',
+              'mb-1 font-mono font-medium tracking-[0.08em] tabular-nums leading-none',
+              data.level === 0 ? 'text-[10.5px]' : 'text-[9.5px]',
+              isCompleted && 'text-[#A3A3A3]',
+              isInProgress && 'text-[#8C8C8C]',
               !isCompleted &&
                 !isInProgress &&
-                (hovered ? 'text-[#94A3B8]' : 'text-[#64748B]')
+                (hovered ? 'text-[#8C8C8C]' : 'text-[#525252]')
             )}
           >
             {data.indexLabel}
@@ -301,15 +267,15 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
 
         <span
           className={cn(
-            'font-sans font-semibold uppercase tracking-[0.04em] leading-[1.18] [text-wrap:balance]',
-            data.level === 0 && 'max-w-[126px] text-[12px]',
-            data.level === 1 && 'max-w-[94px] text-[10px]',
-            data.level === 2 && 'max-w-[82px] text-[10px]',
-            isCompleted && 'text-[#F8FAFC]',
-            isInProgress && 'text-[#E2E8F0]',
+            'font-sans font-medium tracking-[0.01em] leading-[1.2] [text-wrap:balance]',
+            data.level === 0 && 'max-w-[128px] text-[13px] font-semibold',
+            data.level === 1 && 'max-w-[96px] text-[11px]',
+            data.level === 2 && 'max-w-[84px] text-[10.5px]',
+            isCompleted && 'text-[#FAFAFA]',
+            isInProgress && 'text-[#E5E5E5]',
             !isCompleted &&
               !isInProgress &&
-              (hovered ? 'text-[#E2E8F0]' : 'text-[#94A3B8]')
+              (hovered ? 'text-[#E5E5E5]' : 'text-[#8C8C8C]')
           )}
         >
           {data.title}
@@ -320,12 +286,12 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
             className={cn(
               'mt-1.5 inline-flex items-center gap-0.5 font-mono text-[9.5px] tabular-nums leading-none transition-colors duration-150',
               isCompleted
-                ? 'text-[#22D3EE]'
+                ? 'text-[#D4D4D4]'
                 : isInProgress
-                  ? 'text-[#7DD3FC]'
+                  ? 'text-[#A3A3A3]'
                   : hovered
-                    ? 'text-[#22D3EE]'
-                    : 'text-[#64748B]'
+                    ? 'text-[#FAFAFA]'
+                    : 'text-[#525252]'
             )}
           >
             {isCollapsedBranch ? (
@@ -355,24 +321,24 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         }
         style={{ top: badgeTop, right: badgeRight }}
         className={cn(
-          'nodrag nopan absolute z-20 flex cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]',
+          'nodrag nopan absolute z-20 flex cursor-pointer items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFAFA]',
           badgeSize,
           isCompleted &&
-            'border-[#E0F2FE]/90 bg-[#22D3EE] text-[#05090F] shadow-[0_0_12px_rgba(34,211,238,0.85)] opacity-100',
+            'border-[#FAFAFA] bg-[#FAFAFA] text-[#0A0A0A] opacity-100 hover:bg-[#E5E5E5]',
           isInProgress &&
-            'border-[#38BDF8] bg-[#082032] text-[#7DD3FC] opacity-100 hover:border-[#22D3EE] hover:text-[#E0F2FE]',
+            'border-[#A3A3A3] bg-[#141414] text-[#FAFAFA] opacity-100 hover:border-[#FAFAFA]',
           !isCompleted &&
             !isInProgress &&
             cn(
-              'border-[#3E4C5E] bg-[#0A111A] text-[#64748B] hover:border-[#22D3EE] hover:text-[#22D3EE]',
-              hovered || focused ? 'opacity-100 scale-100' : 'opacity-55 scale-90'
+              'border-[#333333] bg-[#0F0F0F] text-[#737373] hover:border-[#FAFAFA] hover:text-[#FAFAFA]',
+              hovered || focused ? 'opacity-100 scale-100' : 'opacity-50 scale-90'
             )
         )}
       >
         <Check className={cn(checkSize, 'stroke-[2.75]')} aria-hidden="true" />
       </button>
 
-      {/* Interactive Collapsed Dashed Root Preview Stub */}
+      {/* Minimalist Collapsed Dashed Root Preview Stub */}
       {isCollapsedBranch && (
         <CollapsedRootStub
           count={data.childCount}
@@ -382,39 +348,39 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         />
       )}
 
-      {/* Floating Glass Hover Tooltip */}
+      {/* Minimalist Hover Tooltip */}
       {showTooltip && (
         <div
           role="tooltip"
           className={cn(
-            'lt-tooltip-glass pointer-events-none absolute left-1/2 z-50 w-60 -translate-x-1/2 rounded-lg px-3.5 py-2.5 text-left shadow-[0_14px_36px_rgba(0,0,0,0.72)]',
+            'lt-elevated pointer-events-none absolute left-1/2 z-50 w-60 -translate-x-1/2 rounded-lg px-3.5 py-2.5 text-left',
             isCollapsedBranch ? 'top-[calc(100%+64px)]' : 'top-[calc(100%+12px)]'
           )}
         >
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider uppercase">
+          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wide capitalize">
             <span
               className={cn(
                 data.importance === 'critical'
-                  ? 'text-[#22D3EE]'
+                  ? 'text-[#FAFAFA]'
                   : data.importance === 'high'
-                    ? 'text-[#60A5FA]'
-                    : 'text-[#94A3B8]'
+                    ? 'text-[#A3A3A3]'
+                    : 'text-[#737373]'
               )}
             >
               {data.importance}
             </span>
             {data.source === 'suggested' && (
-              <span className="text-[#7DD3FC]">Suggested</span>
+              <span className="text-[#A3A3A3]">Suggested</span>
             )}
           </div>
 
           {data.whyHere && (
-            <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#E2E8F0]">
+            <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#D4D4D4]">
               {data.whyHere}
             </p>
           )}
 
-          <div className="mt-2 font-mono text-[10px] text-[#94A3B8]">
+          <div className="mt-2 font-mono text-[10px] text-[#737373]">
             {data.hasChildren
               ? data.expanded
                 ? 'Click hex to collapse · Check to complete'
