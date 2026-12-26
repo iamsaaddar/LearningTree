@@ -21,8 +21,9 @@
   color-scheme: dark;
   --bg-obsidian: #05090f;
   --bg-grid: #0f1a26;
-  --surface-hud: rgba(10, 18, 28, 0.78);
-  --border-hud: rgba(56, 189, 248, 0.18);
+  --surface-hud: rgba(9, 16, 25, 0.88);
+  --surface-hud-elevated: rgba(8, 15, 24, 0.94);
+  --border-hud: rgba(56, 189, 248, 0.2);
   --surface-node-lit: #071a26;
   --surface-node-dim: #0c1219;
   --glow-cyan: #22d3ee;
@@ -40,27 +41,54 @@ body {
   color: var(--text-primary);
 }
 
-/* Subtle 36px obsidian blueprint grid */
+/* Crisp 36px obsidian blueprint grid with subtle atmospheric vignette */
 .lt-blueprint-grid {
   background-color: var(--bg-obsidian);
   background-image:
-    linear-gradient(to right, rgba(15, 26, 38, 0.6) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 26, 38, 0.6) 1px, transparent 1px),
-    radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.055), transparent 58%);
-  background-size: 36px 36px, 36px 36px, 100% 100%;
+    radial-gradient(ellipse 68% 54% at 50% 42%, rgba(34, 211, 238, 0.07), transparent 68%),
+    linear-gradient(to right, rgba(20, 36, 52, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 36, 52, 0.45) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
 }
 
-/* Floating glass HUD surface */
+/* Low-cost crisp floating HUD surface (avoids expensive blur over animated SVG layers) */
 .lt-hud-glass {
   background-color: var(--surface-hud);
   border: 1px solid var(--border-hud);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(224, 242, 254, 0.05);
 }
 
-/* React Flow obsidian canvas overrides */
+/* Deeper opaque glass for modal & tooltips where readability matters most */
+.lt-tooltip-glass {
+  background-color: var(--surface-hud-elevated);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Zero-cost GPU radial glow halos behind active/completed hexagons */
+.lt-hex-halo-completed {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(34, 211, 238, 0.26) 0%,
+    rgba(14, 165, 233, 0.1) 42%,
+    transparent 70%
+  );
+}
+
+.lt-hex-halo-in-progress {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(59, 130, 246, 0.24) 0%,
+    rgba(34, 211, 238, 0.08) 44%,
+    transparent 70%
+  );
+}
+
+/* React Flow canvas overrides */
 .react-flow__node {
   overflow: visible;
+  pointer-events: all;
 }
 
 .react-flow__node:hover,
@@ -77,7 +105,7 @@ body {
   pointer-events: none;
 }
 
-/* Phase 2 Electric Pathway Animations */
+/* Lightweight electric pathway animations */
 @keyframes lt-electric-flow {
   from {
     stroke-dashoffset: 64;
@@ -102,42 +130,25 @@ body {
   }
 }
 
-@keyframes lt-anchor-pulse {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.25);
-  }
-}
-
 .lt-electric-filament {
   stroke-dasharray: 10 22 4 28;
-  animation: lt-electric-flow 1.4s linear infinite;
-}
-
-.lt-electric-filament-alt {
-  stroke-dasharray: 6 34 3 21;
-  animation: lt-electric-flow 2.2s linear infinite reverse;
+  animation: lt-electric-flow 1.8s linear infinite;
 }
 
 .lt-edge-pulse-flow {
   stroke-dasharray: 8 56;
-  animation: lt-electric-flow 2.8s linear infinite;
+  animation: lt-electric-flow 3s linear infinite;
 }
 
 .lt-surge-burst {
   stroke-dasharray: 38 100;
-  animation: lt-surge-burst 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: lt-surge-burst 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.lt-anchor-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: lt-anchor-pulse 1.8s ease-in-out infinite;
+/* Pause continuous SVG stroke animations during active pan/zoom for rock-solid 60fps */
+.lt-is-panning .lt-electric-filament,
+.lt-is-panning .lt-edge-pulse-flow {
+  animation-play-state: paused;
 }
 
 /* Reduced motion safeguard */
@@ -154,18 +165,12 @@ body {
   .lt-electric-filament {
     stroke-dasharray: none;
     animation: none;
-    opacity: 0.7;
+    opacity: 0.65;
   }
 
-  .lt-electric-filament-alt,
   .lt-edge-pulse-flow,
   .lt-surge-burst {
     animation: none;
     opacity: 0;
-  }
-
-  .lt-anchor-pulse {
-    animation: none;
-    opacity: 0.9;
   }
 }

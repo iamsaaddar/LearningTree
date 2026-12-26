@@ -33,6 +33,19 @@ export const learningTreeSchema = z.object({
 });
 
 /**
+ * Single-pass derived snapshot of a LearningTree so status roll-ups,
+ * edge states, expandable counts, and progress are computed in O(N) once
+ * per tree mutation instead of repeated recursive scans across components.
+ */
+export interface TreeSnapshot {
+  statusById: Map<string, EffectiveNodeStatus>;
+  progress: TreeProgressStats;
+  hasAnyExpandable: boolean;
+  allExpanded: boolean;
+  anyExpanded: boolean;
+}
+
+/**
  * Generates a collision-safe ID across browser and server runtimes.
  */
 function createSafeId(prefix = 'node'): string {
@@ -43,26 +56,110 @@ function createSafeId(prefix = 'node'): string {
 }
 
 /**
- * Dynamically derives visual lighting status from a node and its subtree
- * so rendered glow never drifts out of sync with stored completion flags.
+ * Computes effective statuses, overall progress, and expansion flags in one O(N) DFS pass.
+ */
+export function buildTreeSnapshot(tree: LearningTree | null): TreeSnapshot {
+  const statusById = new Map<string, EffectiveNodeStatus>();
+  if (!tree) {
+    return {
+      statusById,
+      progress: { completedCount: 0, totalCount: 0, percentage: 0 },
+      hasAnyExpandable: false,
+      allExpanded: false,
+      anyExpanded: false,
+    };
+  }
+
+  let completedCount = 0;
+  let totalCount = 0;
+  let expandableCount = 0;
+  let expandedCount = 0;
+
+  const visit = (node: TreeNodeData, depth: number): EffectiveNodeStatus => {
+    totalCount += 1;
+
+    const canExpand = node.children.length > 0 && depth < MAX_TREE_DEPTH;
+    if (canExpand) {
+      expandableCount += 1;
+      if (node.expanded) {
+        expandedCount += 1;
+      }
+    }
+
+    let status: EffectiveNodeStatus;
+    if (node.children.length === 0) {
+      status = node.completed ? 'completed' : 'unstarted';
+    } else {
+      let childCompleted = 0;
+      let childInProgress = false;
+
+      for (const child of node.children) {
+        const childStatus = visit(child, depth + 1);
+        if (childStatus === 'completed') {
+          childCompleted += 1;
+        } else if (childStatus === 'in_progress') {
+          childInProgress = true;
+        }
+      }
+
+      if (childCompleted === node.children.length && node.completed) {
+        status = 'completed';
+      } else if (childCompleted > 0 || node.completed || childInProgress) {
+        status = 'in_progress';
+      } else {
+        status = 'unstarted';
+      }
+    }
+
+    if (status === 'completed') {
+      completedCount += 1;
+    }
+
+    statusById.set(node.id, status);
+    return status;
+  };
+
+  for (const root of tree.rootNodes) {
+    visit(root, 0);
+  }
+
+  const percentage =
+    totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
+
+  return {
+    statusById,
+    progress: { completedCount, totalCount, percentage },
+    hasAnyExpandable: expandableCount > 0,
+    allExpanded: expandableCount > 0 && expandedCount === expandableCount,
+    anyExpanded: expandedCount > 0,
+  };
+}
+
+/**
+ * Dynamically derives visual lighting status from a node and its subtree.
  */
 export function getEffectiveStatus(node: TreeNodeData): EffectiveNodeStatus {
   if (node.children.length === 0) {
     return node.completed ? 'completed' : 'unstarted';
   }
 
-  const childStatuses = node.children.map(getEffectiveStatus);
-  const completedCount = childStatuses.filter((status) => status === 'completed').length;
+  let completedCount = 0;
+  let anyInProgress = false;
+
+  for (const child of node.children) {
+    const status = getEffectiveStatus(child);
+    if (status === 'completed') {
+      completedCount += 1;
+    } else if (status === 'in_progress') {
+      anyInProgress = true;
+    }
+  }
 
   if (completedCount === node.children.length && node.completed) {
     return 'completed';
   }
 
-  if (
-    completedCount > 0 ||
-    node.completed ||
-    childStatuses.some((status) => status === 'in_progress')
-  ) {
+  if (completedCount > 0 || node.completed || anyInProgress) {
     return 'in_progress';
   }
 
@@ -86,44 +183,24 @@ export function getEdgeStatus(
 }
 
 /**
- * Counts completed and total nodes across the entire tree (including root spine).
+ * Counts completed and total nodes across the entire tree (O(N) single pass).
  */
 export function getTreeProgress(tree: LearningTree | null): TreeProgressStats {
-  if (!tree) {
-    return { completedCount: 0, totalCount: 0, percentage: 0 };
-  }
-
-  let completedCount = 0;
-  let totalCount = 0;
-
-  const visit = (nodes: TreeNodeData[]) => {
-    for (const node of nodes) {
-      totalCount += 1;
-      if (getEffectiveStatus(node) === 'completed') {
-        completedCount += 1;
-      }
-      if (node.children.length > 0) {
-        visit(node.children);
-      }
-    }
-  };
-
-  visit(tree.rootNodes);
-
-  const percentage =
-    totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
-
-  return { completedCount, totalCount, percentage };
+  return buildTreeSnapshot(tree).progress;
 }
 
 /**
- * Formats hierarchical node index labels (e.g., "01", "1.1", "1.1.2").
+ * Formats hierarchical node index labels (e.g., "01", "1.1").
+ * Level 2 leaf nodes intentionally omit numeric prefixes to avoid cramped labels.
  */
 export function formatNodeIndex(path: number[]): string {
   if (path.length === 1) {
     return String(path[0]).padStart(2, '0');
   }
-  return path.join('.');
+  if (path.length === 2) {
+    return `${path[0]}.${path[1]}`;
+  }
+  return '';
 }
 
 /**
@@ -150,11 +227,19 @@ export function setSubtreeCompleted(
   node: TreeNodeData,
   completed: boolean
 ): TreeNodeData {
-  return {
-    ...node,
-    completed,
-    children: node.children.map((child) => setSubtreeCompleted(child, completed)),
-  };
+  if (node.children.length === 0) {
+    return node.completed === completed ? node : { ...node, completed };
+  }
+
+  let changed = node.completed !== completed;
+  const nextChildren = node.children.map((child) => {
+    const updated = setSubtreeCompleted(child, completed);
+    if (updated !== child) changed = true;
+    return updated;
+  });
+
+  if (!changed) return node;
+  return { ...node, completed, children: nextChildren };
 }
 
 /**
@@ -165,16 +250,18 @@ export function toggleNodeCompletion(
   nodes: TreeNodeData[],
   targetId: string
 ): TreeNodeData[] {
-  let targetNextState: boolean | null = null;
   const existing = findNodeById(nodes, targetId);
   if (!existing) return nodes;
 
-  targetNextState = !(getEffectiveStatus(existing) === 'completed');
+  const targetNextState = getEffectiveStatus(existing) !== 'completed';
 
-  const update = (list: TreeNodeData[]): TreeNodeData[] =>
-    list.map((node) => {
+  const update = (list: TreeNodeData[]): TreeNodeData[] => {
+    let listChanged = false;
+    const nextList = list.map((node) => {
       if (node.id === targetId) {
-        return setSubtreeCompleted(node, targetNextState as boolean);
+        const updated = setSubtreeCompleted(node, targetNextState);
+        if (updated !== node) listChanged = true;
+        return updated;
       }
 
       if (node.children.length === 0) {
@@ -186,6 +273,7 @@ export function toggleNodeCompletion(
         return node;
       }
 
+      listChanged = true;
       const allChildrenCompleted = nextChildren.every((child) => child.completed);
       return {
         ...node,
@@ -194,45 +282,106 @@ export function toggleNodeCompletion(
       };
     });
 
+    return listChanged ? nextList : list;
+  };
+
   return update(nodes);
 }
 
 /**
- * Toggles `expanded` on the matching node without affecting sibling or ancestor branches.
+ * Toggles `expanded` on the matching node without touching siblings or ancestors.
  */
 export function toggleNodeExpanded(
   nodes: TreeNodeData[],
   targetId: string
 ): TreeNodeData[] {
-  return nodes.map((node) => {
+  let listChanged = false;
+
+  const next = nodes.map((node) => {
     if (node.id === targetId) {
       if (node.children.length === 0) return node;
+      listChanged = true;
       return { ...node, expanded: !node.expanded };
     }
     if (node.children.length === 0) {
       return node;
     }
+    const nextChildren = toggleNodeExpanded(node.children, targetId);
+    if (nextChildren === node.children) {
+      return node;
+    }
+    listChanged = true;
+    return { ...node, children: nextChildren };
+  });
+
+  return listChanged ? next : nodes;
+}
+
+/**
+ * Sets `expanded` uniformly on every expandable node across the tree.
+ */
+export function setAllNodesExpanded(
+  nodes: TreeNodeData[],
+  expanded: boolean,
+  depth = 0
+): TreeNodeData[] {
+  let listChanged = false;
+
+  const next = nodes.map((node) => {
+    const canHaveChildren = node.children.length > 0 && depth < MAX_TREE_DEPTH;
+    const desiredExpanded = canHaveChildren ? expanded : false;
+    const nextChildren =
+      depth >= MAX_TREE_DEPTH || node.children.length === 0
+        ? node.children
+        : setAllNodesExpanded(node.children, expanded, depth + 1);
+
+    if (
+      node.expanded === desiredExpanded &&
+      nextChildren === node.children
+    ) {
+      return node;
+    }
+
+    listChanged = true;
     return {
       ...node,
-      children: toggleNodeExpanded(node.children, targetId),
+      expanded: desiredExpanded,
+      children: nextChildren,
     };
   });
+
+  return listChanged ? next : nodes;
 }
 
 /**
  * Resets completion flags recursively while preserving expanded structure.
  */
 export function resetAllCompletion(nodes: TreeNodeData[]): TreeNodeData[] {
-  return nodes.map((node) => ({
-    ...node,
-    completed: false,
-    children: resetAllCompletion(node.children),
-  }));
+  let listChanged = false;
+
+  const next = nodes.map((node) => {
+    const nextChildren =
+      node.children.length === 0
+        ? node.children
+        : resetAllCompletion(node.children);
+
+    if (!node.completed && nextChildren === node.children) {
+      return node;
+    }
+
+    listChanged = true;
+    return {
+      ...node,
+      completed: false,
+      children: nextChildren,
+    };
+  });
+
+  return listChanged ? next : nodes;
 }
 
 /**
  * Normalizes a tree's depth (<= 3 levels), sibling count (<= 5), ordering, and IDs.
- * Useful both for AI-generated outputs and safely importing external JSON backups.
  */
 export function sanitizeNodes(
   nodes: TreeNodeData[],

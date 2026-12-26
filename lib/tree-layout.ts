@@ -1,4 +1,3 @@
-import dagre from '@dagrejs/dagre';
 import type { Edge, Node } from '@xyflow/react';
 import type {
   EffectiveNodeStatus,
@@ -8,20 +7,27 @@ import type {
   TreeNodeData,
 } from '@/types/learning-tree';
 import {
+  buildTreeSnapshot,
   formatNodeIndex,
   getEdgeStatus,
-  getEffectiveStatus,
+  type TreeSnapshot,
 } from '@/lib/tree-status';
 
+/**
+ * Balanced pointy-top hexagon proportions tuned so titles, indices,
+ * and the top-right completion badge never crowd or clip.
+ */
 export const LEVEL_DIMENSIONS = {
-  0: { width: 150, height: 168 },
-  1: { width: 112, height: 126 },
-  2: { width: 92, height: 104 },
+  0: { width: 162, height: 180 },
+  1: { width: 124, height: 138 },
+  2: { width: 108, height: 118 },
 } as const;
 
-const SPINE_COLUMN_GAP = 84;
-const SUBTREE_NODESEP = 30;
-const SUBTREE_RANKSEP = 74;
+const SPINE_COLUMN_GAP = 72;
+const LEVEL1_SIBLING_GAP = 28;
+const LEVEL2_SIBLING_GAP = 20;
+const LEVEL0_TO_1_GAP = 84;
+const LEVEL1_TO_2_GAP = 72;
 
 export type LearningTreeFlowNodeData = {
   nodeId: string;
@@ -56,195 +62,191 @@ export type LearningTreeFlowEdge = Edge<LearningTreeFlowEdgeData>;
 export interface LayoutResult {
   nodes: LearningTreeFlowNode[];
   edges: LearningTreeFlowEdge[];
+  snapshot: TreeSnapshot;
 }
 
 function getDimensionsForLevel(level: 0 | 1 | 2) {
   return LEVEL_DIMENSIONS[level];
 }
 
+function getSiblingGap(childLevel: 1 | 2): number {
+  return childLevel === 1 ? LEVEL1_SIBLING_GAP : LEVEL2_SIBLING_GAP;
+}
+
+function getRowGap(parentLevel: 0 | 1): number {
+  return parentLevel === 0 ? LEVEL0_TO_1_GAP : LEVEL1_TO_2_GAP;
+}
+
+interface MeasuredSubtree {
+  node: TreeNodeData;
+  level: 0 | 1 | 2;
+  indexLabel: string;
+  status: EffectiveNodeStatus;
+  width: number;
+  height: number;
+  subtreeWidth: number;
+  children: MeasuredSubtree[];
+}
+
 /**
- * Translates a LearningTree into collision-free React Flow nodes & edges.
+ * Pure, deterministic, O(N) symmetric tree layout engine.
  *
- * Layout strategy:
- * - Each Level 0 spine topic runs its own Dagre top-to-bottom (`TB`) pass
- *   for its currently visible (expanded) descending root subtree.
- * - Spine roots are aligned along a single horizontal axis (`y = 0`).
- * - Spine columns are placed left-to-right using each subtree's bounding box
- *   width so parallel expanded root fans never overlap.
+ * Replaces Dagre for crisp, zero-dependency, sub-millisecond layouts:
+ * - Level 0 spine topics align cleanly along y = 0.
+ * - Each expanded parent sits mathematically centered directly above its
+ *   fanned descendant subtree.
+ * - Adjacent spine columns pack cleanly left-to-right with zero overlap.
  */
-export function layoutLearningTree(tree: LearningTree): LayoutResult {
+export function layoutLearningTree(
+  tree: LearningTree,
+  existingSnapshot?: TreeSnapshot
+): LayoutResult {
+  const snapshot = existingSnapshot ?? buildTreeSnapshot(tree);
   const nodes: LearningTreeFlowNode[] = [];
   const edges: LearningTreeFlowEdge[] = [];
 
-  const rootCount = tree.rootNodes.length;
-  let cursorX = 0;
+  const measure = (
+    node: TreeNodeData,
+    level: 0 | 1 | 2,
+    path: number[]
+  ): MeasuredSubtree => {
+    const dims = getDimensionsForLevel(level);
+    const status = snapshot.statusById.get(node.id) ?? 'unstarted';
+    const visibleChildren =
+      node.expanded && node.children.length > 0 && level < 2
+        ? node.children.map((child, idx) =>
+            measure(child, (level + 1) as 1 | 2, [...path, idx + 1])
+          )
+        : [];
 
-  tree.rootNodes.forEach((rootNode, rootIdx) => {
-    const graph = new dagre.graphlib.Graph();
-    graph.setDefaultEdgeLabel(() => ({}));
-    graph.setGraph({
-      rankdir: 'TB',
-      nodesep: SUBTREE_NODESEP,
-      ranksep: SUBTREE_RANKSEP,
-      marginx: 0,
-      marginy: 0,
-    });
-
-    interface CollectedMeta {
-      raw: TreeNodeData;
-      level: 0 | 1 | 2;
-      indexLabel: string;
-      status: EffectiveNodeStatus;
-      width: number;
-      height: number;
+    let childrenSpan = 0;
+    if (visibleChildren.length > 0) {
+      const gap = getSiblingGap((level + 1) as 1 | 2);
+      for (let i = 0; i < visibleChildren.length; i += 1) {
+        childrenSpan += visibleChildren[i].subtreeWidth;
+        if (i > 0) childrenSpan += gap;
+      }
     }
 
-    const collected = new Map<string, CollectedMeta>();
-    const subtreeEdges: Array<{
-      parentId: string;
-      childId: string;
-      status: EffectiveNodeStatus;
-    }> = [];
-
-    const visit = (
-      node: TreeNodeData,
-      depth: number,
-      path: number[],
-      parentStatus?: EffectiveNodeStatus
-    ): EffectiveNodeStatus => {
-      const level = (Math.min(depth, 2) as 0 | 1 | 2);
-      const dims = getDimensionsForLevel(level);
-      const status = getEffectiveStatus(node);
-
-      graph.setNode(node.id, { width: dims.width, height: dims.height });
-      collected.set(node.id, {
-        raw: node,
-        level,
-        indexLabel: formatNodeIndex(path),
-        status,
-        width: dims.width,
-        height: dims.height,
-      });
-
-      if (parentStatus !== undefined) {
-        // Handled by caller
-      }
-
-      if (node.expanded && node.children.length > 0 && level < 2) {
-        node.children.forEach((child, childIdx) => {
-          const childStatus = visit(
-            child,
-            level + 1,
-            [...path, childIdx + 1],
-            status
-          );
-          graph.setEdge(node.id, child.id);
-          subtreeEdges.push({
-            parentId: node.id,
-            childId: child.id,
-            status: getEdgeStatus(status, childStatus),
-          });
-        });
-      }
-
-      return status;
+    return {
+      node,
+      level,
+      indexLabel: formatNodeIndex(path),
+      status,
+      width: dims.width,
+      height: dims.height,
+      subtreeWidth: Math.max(dims.width, childrenSpan),
+      children: visibleChildren,
     };
+  };
 
-    visit(rootNode, 0, [rootIdx + 1]);
-    dagre.layout(graph);
+  const rootCount = tree.rootNodes.length;
+  const measuredRoots = tree.rootNodes.map((root, idx) =>
+    measure(root, 0, [idx + 1])
+  );
 
-    const rootPos = graph.node(rootNode.id);
-    if (!rootPos) return;
+  // Align all Level 0 vertical centers on the same horizontal spine axis
+  const spineCenterY = LEVEL_DIMENSIONS[0].height / 2;
 
-    // Measure horizontal bounding box relative to root center
-    let minLeft = -LEVEL_DIMENSIONS[0].width / 2;
-    let maxRight = LEVEL_DIMENSIONS[0].width / 2;
+  const place = (
+    measured: MeasuredSubtree,
+    centerX: number,
+    topY: number,
+    rootIdx: number
+  ) => {
+    const { node, level, width, height, status } = measured;
 
-    collected.forEach((meta, id) => {
-      const pos = graph.node(id);
-      if (!pos) return;
-      const relX = pos.x - rootPos.x;
-      minLeft = Math.min(minLeft, relX - meta.width / 2);
-      maxRight = Math.max(maxRight, relX + meta.width / 2);
+    nodes.push({
+      id: node.id,
+      type: 'learningNode',
+      position: {
+        x: Math.round(centerX - width / 2),
+        y: Math.round(topY),
+      },
+      draggable: false,
+      selectable: false,
+      style: { pointerEvents: 'all' },
+      data: {
+        nodeId: node.id,
+        treeId: tree.id,
+        indexLabel: measured.indexLabel,
+        title: node.title,
+        level,
+        importance: node.importance,
+        source: node.source,
+        whyHere: node.whyHere,
+        status,
+        completed: node.completed,
+        expanded: node.expanded,
+        hasChildren: node.children.length > 0,
+        childCount: node.children.length,
+        width,
+        height,
+        hasIncomingSpine: level === 0 && rootIdx > 0,
+        hasOutgoingSpine: level === 0 && rootIdx < rootCount - 1,
+      },
     });
 
-    // Place this spine column immediately to the right of previous subtree
-    const columnShiftX = cursorX - minLeft;
-    const subtreeWidth = maxRight - minLeft;
-    cursorX += subtreeWidth + SPINE_COLUMN_GAP;
+    if (measured.children.length === 0) return;
 
-    collected.forEach((meta, id) => {
-      const pos = graph.node(id);
-      if (!pos) return;
+    const childLevel = (level + 1) as 1 | 2;
+    const siblingGap = getSiblingGap(childLevel);
+    const childTopY = topY + height + getRowGap(level as 0 | 1);
 
-      const x = columnShiftX + (pos.x - rootPos.x) - meta.width / 2;
-      const y = (pos.y - rootPos.y) - meta.height / 2;
+    let totalSpan = 0;
+    for (let i = 0; i < measured.children.length; i += 1) {
+      totalSpan += measured.children[i].subtreeWidth;
+      if (i > 0) totalSpan += siblingGap;
+    }
 
-      nodes.push({
-        id,
-        type: 'learningNode',
-        position: { x, y },
-        draggable: false,
-        selectable: false,
-        style: { pointerEvents: 'all' },
-        data: {
-          nodeId: id,
-          treeId: tree.id,
-          indexLabel: meta.indexLabel,
-          title: meta.raw.title,
-          level: meta.level,
-          importance: meta.raw.importance,
-          source: meta.raw.source,
-          whyHere: meta.raw.whyHere,
-          status: meta.status,
-          completed: meta.raw.completed,
-          expanded: meta.raw.expanded,
-          hasChildren: meta.raw.children.length > 0,
-          childCount: meta.raw.children.length,
-          width: meta.width,
-          height: meta.height,
-          hasIncomingSpine: meta.level === 0 && rootIdx > 0,
-          hasOutgoingSpine: meta.level === 0 && rootIdx < rootCount - 1,
-        },
-      });
-    });
+    let childCursorX = centerX - totalSpan / 2;
+    for (const child of measured.children) {
+      const childCenterX = childCursorX + child.subtreeWidth / 2;
+      place(child, childCenterX, childTopY, rootIdx);
 
-    subtreeEdges.forEach((edge) => {
       edges.push({
-        id: `root-${edge.parentId}-${edge.childId}`,
-        source: edge.parentId,
-        target: edge.childId,
+        id: `root-${node.id}-${child.node.id}`,
+        source: node.id,
+        target: child.node.id,
         sourceHandle: 'root-bottom',
         targetHandle: 'root-top',
         type: 'electric',
         data: {
           kind: 'root',
-          status: edge.status,
+          status: getEdgeStatus(status, child.status),
         },
       });
-    });
 
-    // Horizontal spine link to next Level 0 node
-    if (rootIdx < rootCount - 1) {
-      const nextRoot = tree.rootNodes[rootIdx + 1];
-      const currentStatus = getEffectiveStatus(rootNode);
-      const nextStatus = getEffectiveStatus(nextRoot);
-      const spineStatus = getEdgeStatus(currentStatus, nextStatus);
+      childCursorX += child.subtreeWidth + siblingGap;
+    }
+  };
 
+  let cursorX = 0;
+  for (let i = 0; i < measuredRoots.length; i += 1) {
+    const measuredRoot = measuredRoots[i];
+    const rootCenterX = cursorX + measuredRoot.subtreeWidth / 2;
+    const rootTopY = spineCenterY - measuredRoot.height / 2;
+
+    place(measuredRoot, rootCenterX, rootTopY, i);
+
+    if (i < rootCount - 1) {
+      const nextRoot = measuredRoots[i + 1];
       edges.push({
-        id: `spine-${rootNode.id}-${nextRoot.id}`,
-        source: rootNode.id,
-        target: nextRoot.id,
+        id: `spine-${measuredRoot.node.id}-${nextRoot.node.id}`,
+        source: measuredRoot.node.id,
+        target: nextRoot.node.id,
         sourceHandle: 'spine-right',
         targetHandle: 'spine-left',
         type: 'electric',
         data: {
           kind: 'spine',
-          status: spineStatus,
+          status: getEdgeStatus(measuredRoot.status, nextRoot.status),
         },
       });
     }
-  });
 
-  return { nodes, edges };
+    cursorX += measuredRoot.subtreeWidth + SPINE_COLUMN_GAP;
+  }
+
+  return { nodes, edges, snapshot };
 }

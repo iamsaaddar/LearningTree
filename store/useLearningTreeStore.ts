@@ -7,6 +7,7 @@ import {
   learningTreeSchema,
   resetAllCompletion,
   sanitizeLearningTree,
+  setAllNodesExpanded,
   toggleNodeCompletion,
   toggleNodeExpanded,
 } from '@/lib/tree-status';
@@ -24,6 +25,8 @@ interface LearningTreeStoreActions {
   setActiveTree: (treeId: string) => void;
   deleteTree: (treeId: string) => void;
   toggleExpand: (treeId: string, nodeId: string) => void;
+  expandAllNodes: (treeId: string) => void;
+  collapseAllNodes: (treeId: string) => void;
   toggleComplete: (treeId: string, nodeId: string) => void;
   resetTreeProgress: (treeId: string) => void;
   importTree: (json: unknown) => ImportTreeResult;
@@ -50,7 +53,7 @@ export const useLearningTreeStore = create<LearningTreeStore>()(
 
       setActiveTree: (treeId) =>
         set((state) => {
-          if (!state.trees[treeId]) return state;
+          if (!state.trees[treeId] || state.activeTreeId === treeId) return state;
           return { activeTreeId: treeId };
         }),
 
@@ -76,13 +79,56 @@ export const useLearningTreeStore = create<LearningTreeStore>()(
           const target = state.trees[treeId];
           if (!target) return state;
 
+          const nextRootNodes = toggleNodeExpanded(target.rootNodes, nodeId);
+          if (nextRootNodes === target.rootNodes) return state;
+
           return {
             trees: {
               ...state.trees,
               [treeId]: {
                 ...target,
                 updatedAt: new Date().toISOString(),
-                rootNodes: toggleNodeExpanded(target.rootNodes, nodeId),
+                rootNodes: nextRootNodes,
+              },
+            },
+          };
+        }),
+
+      expandAllNodes: (treeId) =>
+        set((state) => {
+          const target = state.trees[treeId];
+          if (!target) return state;
+
+          const nextRootNodes = setAllNodesExpanded(target.rootNodes, true);
+          if (nextRootNodes === target.rootNodes) return state;
+
+          return {
+            trees: {
+              ...state.trees,
+              [treeId]: {
+                ...target,
+                updatedAt: new Date().toISOString(),
+                rootNodes: nextRootNodes,
+              },
+            },
+          };
+        }),
+
+      collapseAllNodes: (treeId) =>
+        set((state) => {
+          const target = state.trees[treeId];
+          if (!target) return state;
+
+          const nextRootNodes = setAllNodesExpanded(target.rootNodes, false);
+          if (nextRootNodes === target.rootNodes) return state;
+
+          return {
+            trees: {
+              ...state.trees,
+              [treeId]: {
+                ...target,
+                updatedAt: new Date().toISOString(),
+                rootNodes: nextRootNodes,
               },
             },
           };
@@ -93,13 +139,16 @@ export const useLearningTreeStore = create<LearningTreeStore>()(
           const target = state.trees[treeId];
           if (!target) return state;
 
+          const nextRootNodes = toggleNodeCompletion(target.rootNodes, nodeId);
+          if (nextRootNodes === target.rootNodes) return state;
+
           return {
             trees: {
               ...state.trees,
               [treeId]: {
                 ...target,
                 updatedAt: new Date().toISOString(),
-                rootNodes: toggleNodeCompletion(target.rootNodes, nodeId),
+                rootNodes: nextRootNodes,
               },
             },
           };
@@ -110,13 +159,16 @@ export const useLearningTreeStore = create<LearningTreeStore>()(
           const target = state.trees[treeId];
           if (!target) return state;
 
+          const nextRootNodes = resetAllCompletion(target.rootNodes);
+          if (nextRootNodes === target.rootNodes) return state;
+
           return {
             trees: {
               ...state.trees,
               [treeId]: {
                 ...target,
                 updatedAt: new Date().toISOString(),
-                rootNodes: resetAllCompletion(target.rootNodes),
+                rootNodes: nextRootNodes,
               },
             },
           };

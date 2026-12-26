@@ -223,7 +223,7 @@ export function OutlineModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="lt-hud-glass relative z-10 w-full max-w-xl rounded-xl p-5 sm:p-6 shadow-[0_28px_72px_rgba(0,0,0,0.78)]"
+            className="lt-tooltip-glass relative z-10 w-full max-w-xl rounded-xl p-5 sm:p-6 shadow-[0_28px_72px_rgba(0,0,0,0.82)]"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4">

@@ -19,7 +19,7 @@ export function EmptyCanvasState({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="lt-hud-glass relative z-10 mx-6 flex w-full max-w-md flex-col items-center rounded-xl p-8 text-center shadow-[0_24px_64px_rgba(0,0,0,0.55)]"
+      className="lt-tooltip-glass relative z-10 mx-6 flex w-full max-w-md flex-col items-center rounded-xl p-8 text-center shadow-[0_24px_64px_rgba(0,0,0,0.62)]"
     >
       <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-[#22D3EE]/35 bg-[#071A26] shadow-[0_0_24px_rgba(34,211,238,0.2)]">
         <GitBranch className="h-5 w-5 text-[#22D3EE]" aria-hidden="true" />

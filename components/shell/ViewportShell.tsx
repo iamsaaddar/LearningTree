@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -10,7 +11,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useLearningTreeStore } from '@/store/useLearningTreeStore';
-import { getTreeProgress } from '@/lib/tree-status';
+import { buildTreeSnapshot } from '@/lib/tree-status';
 import {
   createDemoAlgorithmsTree,
   DEMO_ALGORITHMS_TREE_ID,
@@ -46,16 +47,21 @@ export function ViewportShell() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const activeTreeId = useLearningTreeStore((state) => state.activeTreeId);
-  const trees = useLearningTreeStore((state) => state.trees);
+  // Scoped selectors prevent unrelated tree mutations from re-rendering the shell
+  const activeTree = useLearningTreeStore((state) =>
+    state.activeTreeId ? state.trees[state.activeTreeId] ?? null : null
+  );
+  const hasDemoSaved = useLearningTreeStore((state) =>
+    Boolean(state.trees[DEMO_ALGORITHMS_TREE_ID])
+  );
   const createTreeFromOutline = useLearningTreeStore(
     (state) => state.createTreeFromOutline
   );
   const setActiveTree = useLearningTreeStore((state) => state.setActiveTree);
   const importTree = useLearningTreeStore((state) => state.importTree);
 
-  const activeTree = activeTreeId ? trees[activeTreeId] ?? null : null;
-  const progress = getTreeProgress(activeTree);
+  // Single O(N) derivation shared between TopRightHud and LearningTreeCanvas
+  const snapshot = useMemo(() => buildTreeSnapshot(activeTree), [activeTree]);
 
   const notify = useCallback(
     (message: string, tone: 'info' | 'error' = 'info') => {
@@ -66,7 +72,7 @@ export function ViewportShell() {
       toastTimerRef.current = window.setTimeout(() => {
         setToast(null);
         toastTimerRef.current = null;
-      }, 3400);
+      }, 3200);
     },
     []
   );
@@ -84,8 +90,20 @@ export function ViewportShell() {
     setOutlineModalOpen(true);
   }, []);
 
+  const handleCloseModal = useCallback(() => {
+    setOutlineModalOpen(false);
+  }, []);
+
+  const handleOpenNewOutline = useCallback(() => {
+    openModalWithTab('outline');
+  }, [openModalWithTab]);
+
+  const handleOpenImportJson = useCallback(() => {
+    openModalWithTab('import');
+  }, [openModalWithTab]);
+
   const handleLoadDemoTree = useCallback(() => {
-    if (trees[DEMO_ALGORITHMS_TREE_ID]) {
+    if (hasDemoSaved) {
       setActiveTree(DEMO_ALGORITHMS_TREE_ID);
       notify('Switched to Algorithms demo tree');
       return;
@@ -93,7 +111,7 @@ export function ViewportShell() {
     const demo = createDemoAlgorithmsTree();
     createTreeFromOutline(demo);
     notify('Loaded Algorithms demo tree');
-  }, [trees, setActiveTree, createTreeFromOutline, notify]);
+  }, [hasDemoSaved, setActiveTree, createTreeFromOutline, notify]);
 
   const handlePickJsonFile = useCallback(() => {
     fileInputRef.current?.click();
@@ -113,6 +131,14 @@ export function ViewportShell() {
       return result;
     },
     [importTree, notify]
+  );
+
+  const handleTreeGenerated = useCallback(
+    (tree: Parameters<typeof createTreeFromOutline>[0]) => {
+      createTreeFromOutline(tree);
+      notify(`Created ${tree.subjectTitle} — click any topic to expand`);
+    },
+    [createTreeFromOutline, notify]
   );
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,46 +171,50 @@ export function ViewportShell() {
           tabIndex={-1}
         />
 
-        {/* Subtle sci-fi viewport corner L-brackets */}
+        {/* Crisp blueprint viewport corner brackets */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-3.5 left-3.5 z-30 h-5 w-5 border-t border-l border-[#38BDF8]/30"
+          className="pointer-events-none absolute top-3 left-3 z-30 h-4 w-4 border-t border-l border-[#38BDF8]/30"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-3.5 right-3.5 z-30 h-5 w-5 border-t border-r border-[#38BDF8]/30"
+          className="pointer-events-none absolute top-3 right-3 z-30 h-4 w-4 border-t border-r border-[#38BDF8]/30"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-3.5 left-3.5 z-30 h-5 w-5 border-b border-l border-[#38BDF8]/30"
+          className="pointer-events-none absolute bottom-3 left-3 z-30 h-4 w-4 border-b border-l border-[#38BDF8]/30"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-3.5 right-3.5 z-30 h-5 w-5 border-b border-r border-[#38BDF8]/30"
+          className="pointer-events-none absolute bottom-3 right-3 z-30 h-4 w-4 border-b border-r border-[#38BDF8]/30"
         />
 
-        {/* Top-Left HUD: + New Outline, Brand, Multi-Subject Switcher */}
+        {/* Top-Left HUD */}
         <TopLeftHud
           hydrated={hydrated}
-          onOpenNewOutline={() => openModalWithTab('outline')}
-          onTriggerImportJson={() => openModalWithTab('import')}
+          onOpenNewOutline={handleOpenNewOutline}
+          onTriggerImportJson={handleOpenImportJson}
           onLoadDemoTree={handleLoadDemoTree}
           onNotify={notify}
         />
 
-        {/* Top-Right HUD: Progress Readout & Energy Bar */}
-        {hydrated && <TopRightHud progress={progress} />}
+        {/* Top-Right Progress HUD */}
+        {hydrated && activeTree && <TopRightHud progress={snapshot.progress} />}
 
         {/* Main Canvas or First-Visit Empty State */}
         {hydrated && activeTree ? (
           <div className="absolute inset-0">
-            <LearningTreeCanvas tree={activeTree} />
+            <LearningTreeCanvas
+              tree={activeTree}
+              snapshot={snapshot}
+              onNotify={notify}
+            />
           </div>
         ) : (
           <EmptyCanvasState
-            onOpenNewOutline={() => openModalWithTab('outline')}
+            onOpenNewOutline={handleOpenNewOutline}
             onLoadDemoTree={handleLoadDemoTree}
-            onTriggerImportJson={() => openModalWithTab('import')}
+            onTriggerImportJson={handleOpenImportJson}
           />
         )}
 
@@ -192,30 +222,27 @@ export function ViewportShell() {
         <OutlineModal
           open={outlineModalOpen}
           initialTab={outlineModalTab}
-          onClose={() => setOutlineModalOpen(false)}
-          onTreeGenerated={(tree) => {
-            createTreeFromOutline(tree);
-            notify(`Generated ${tree.subjectTitle} — click any topic to expand`);
-          }}
+          onClose={handleCloseModal}
+          onTreeGenerated={handleTreeGenerated}
           onImportJsonText={handleImportJsonText}
           onLoadDemoTree={handleLoadDemoTree}
           onPickJsonFile={handlePickJsonFile}
         />
 
-        {/* Ephemeral Glass Toast Notification */}
+        {/* Ephemeral Toast Notification */}
         <AnimatePresence>
           {toast && (
             <motion.div
               key={toast.id}
               role="status"
               aria-live="polite"
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className={`lt-hud-glass fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 rounded-lg px-3.5 py-2.5 font-mono text-xs shadow-[0_12px_32px_rgba(0,0,0,0.6)] ${
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className={`lt-tooltip-glass fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 rounded-lg px-3.5 py-2.5 font-mono text-xs shadow-[0_12px_32px_rgba(0,0,0,0.62)] ${
                 toast.tone === 'error'
-                  ? 'border-red-500/40 text-red-300'
+                  ? 'border-red-500/40 text-red-200'
                   : 'border-[#22D3EE]/35 text-[#E0F2FE]'
               }`}
             >

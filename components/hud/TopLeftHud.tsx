@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -27,7 +27,7 @@ interface TopLeftHudProps {
   onNotify: (message: string, tone?: 'info' | 'error') => void;
 }
 
-export function TopLeftHud({
+function TopLeftHudComponent({
   hydrated,
   onOpenNewOutline,
   onTriggerImportJson,
@@ -39,7 +39,15 @@ export function TopLeftHud({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const activeTreeId = useLearningTreeStore((state) => state.activeTreeId);
-  const trees = useLearningTreeStore((state) => state.trees);
+  const activeTitle = useLearningTreeStore((state) =>
+    state.activeTreeId ? state.trees[state.activeTreeId]?.subjectTitle ?? null : null
+  );
+  const treeCount = useLearningTreeStore(
+    (state) => Object.keys(state.trees).length
+  );
+  const hasDemoSaved = useLearningTreeStore((state) =>
+    Boolean(state.trees[DEMO_ALGORITHMS_TREE_ID])
+  );
   const setActiveTree = useLearningTreeStore((state) => state.setActiveTree);
   const deleteTree = useLearningTreeStore((state) => state.deleteTree);
   const resetTreeProgress = useLearningTreeStore(
@@ -47,11 +55,21 @@ export function TopLeftHud({
   );
   const exportTree = useLearningTreeStore((state) => state.exportTree);
 
-  const activeTree = activeTreeId ? trees[activeTreeId] ?? null : null;
-  const savedTrees = Object.values(trees).sort((a, b) =>
-    b.updatedAt.localeCompare(a.updatedAt)
+  // Only subscribe to the full trees map while the menu is open
+  const treesForMenu = useLearningTreeStore((state) =>
+    dropdownOpen ? state.trees : null
   );
-  const hasDemoSaved = Boolean(trees[DEMO_ALGORITHMS_TREE_ID]);
+
+  // Only compute sorted rows + per-tree progress while the dropdown is actually open
+  const savedRows = useMemo(() => {
+    if (!treesForMenu) return [];
+    return Object.values(treesForMenu)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((tree) => ({
+        tree,
+        progress: getTreeProgress(tree),
+      }));
+  }, [treesForMenu]);
 
   useEffect(() => {
     if (!dropdownOpen) return;
@@ -103,7 +121,7 @@ export function TopLeftHud({
     title: string
   ) => {
     e.stopPropagation();
-    const target = trees[treeId];
+    const target = useLearningTreeStore.getState().trees[treeId];
     const serialized = exportTree(treeId);
     if (!target || !serialized) {
       onNotify(`Could not export ${title}.`, 'error');
@@ -123,7 +141,7 @@ export function TopLeftHud({
       deleteTree(treeId);
       setConfirmDeleteId(null);
       onNotify(`Deleted ${title}`);
-      if (savedTrees.length <= 1) {
+      if (treeCount <= 1) {
         setDropdownOpen(false);
       }
     } else {
@@ -132,27 +150,27 @@ export function TopLeftHud({
   };
 
   return (
-    <div ref={containerRef} className="absolute top-5 left-5 sm:top-6 sm:left-6 z-30">
-      <header className="lt-hud-glass flex items-center gap-2.5 sm:gap-3 rounded-lg px-2.5 py-2 sm:px-3 sm:py-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+    <div ref={containerRef} className="absolute top-4 left-4 sm:top-6 sm:left-6 z-30">
+      <header className="lt-hud-glass flex items-center gap-2.5 sm:gap-3 rounded-lg px-2.5 py-2 sm:px-3 sm:py-2">
         <button
           type="button"
           onClick={onOpenNewOutline}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#38BDF8]/35 bg-[#071A26]/90 px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#E0F2FE] transition-colors duration-150 hover:border-[#22D3EE] hover:bg-[#0B283A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] whitespace-nowrap shrink-0"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#22D3EE]/40 bg-[#082032] px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-wider text-[#E0F2FE] transition-colors duration-150 hover:border-[#22D3EE] hover:bg-[#0C2F47] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] whitespace-nowrap shrink-0"
         >
           <Plus className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
           <span>New Outline</span>
         </button>
 
-        <div className="hidden sm:flex items-center gap-2 pr-1">
+        <div className="hidden sm:flex items-center gap-2 pr-0.5">
           <GitBranch className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
           <span className="font-sans text-xs font-semibold tracking-[0.08em] uppercase text-[#F1F5F9] whitespace-nowrap shrink-0">
             LearningTree
           </span>
         </div>
 
-        {hydrated && savedTrees.length > 0 && (
+        {hydrated && treeCount > 0 && (
           <>
-            <span aria-hidden="true" className="h-4 w-px bg-[#334155]" />
+            <span aria-hidden="true" className="h-4 w-px bg-[#243244]" />
             <button
               type="button"
               onClick={() => {
@@ -161,11 +179,9 @@ export function TopLeftHud({
               }}
               aria-expanded={dropdownOpen}
               aria-haspopup="menu"
-              className="inline-flex max-w-[100px] sm:max-w-[200px] cursor-pointer items-center gap-1.5 rounded-md px-1.5 sm:px-2 py-1.5 font-mono text-[11px] uppercase tracking-wide text-[#CBD5E1] transition-colors duration-150 hover:bg-[#0F2032] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+              className="inline-flex max-w-[110px] sm:max-w-[200px] cursor-pointer items-center gap-1.5 rounded-md px-1.5 sm:px-2 py-1.5 font-mono text-[11px] uppercase tracking-wide text-[#CBD5E1] transition-colors duration-150 hover:bg-[#0E2233] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
             >
-              <span className="truncate">
-                {activeTree ? activeTree.subjectTitle : 'Subjects'}
-              </span>
+              <span className="truncate">{activeTitle ?? 'Subjects'}</span>
               <ChevronDown
                 className={cn(
                   'h-3.5 w-3.5 shrink-0 text-[#64748B] transition-transform duration-150',
@@ -178,7 +194,7 @@ export function TopLeftHud({
         )}
       </header>
 
-      {/* Floating Multi-Subject Switcher Dropdown */}
+      {/* Multi-Subject Switcher Dropdown */}
       <AnimatePresence>
         {dropdownOpen && hydrated && (
           <motion.div
@@ -187,18 +203,17 @@ export function TopLeftHud({
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="lt-hud-glass mt-2 w-72 sm:w-80 overflow-hidden rounded-xl shadow-[0_18px_48px_rgba(0,0,0,0.68)]"
+            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            className="lt-tooltip-glass mt-2 w-72 sm:w-80 overflow-hidden rounded-xl shadow-[0_20px_52px_rgba(0,0,0,0.72)]"
           >
-            <div className="flex items-center justify-between border-b border-[#38BDF8]/12 px-3.5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
+            <div className="flex items-center justify-between border-b border-[#38BDF8]/12 px-3.5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
               <span>Saved Subjects</span>
-              <span className="tabular-nums">{savedTrees.length}</span>
+              <span className="tabular-nums text-[#64748B]">{savedRows.length}</span>
             </div>
 
             <div className="max-h-64 overflow-y-auto py-1">
-              {savedTrees.map((tree) => {
+              {savedRows.map(({ tree, progress }) => {
                 const isActive = tree.id === activeTreeId;
-                const progress = getTreeProgress(tree);
                 const isConfirming = confirmDeleteId === tree.id;
 
                 return (
@@ -206,14 +221,14 @@ export function TopLeftHud({
                     key={tree.id}
                     className={cn(
                       'group flex items-center gap-2 px-3 py-2 transition-colors',
-                      isActive ? 'bg-[#071A26]/90' : 'hover:bg-[#0B1926]/80'
+                      isActive ? 'bg-[#082032]/90' : 'hover:bg-[#0B1926]/80'
                     )}
                   >
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => handleSelectSubject(tree.id)}
-                      className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] rounded"
+                      className="min-w-0 flex-1 cursor-pointer rounded text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
@@ -303,7 +318,7 @@ export function TopLeftHud({
               })}
             </div>
 
-            <div className="flex flex-col border-t border-[#38BDF8]/12 p-1.5 gap-0.5">
+            <div className="flex flex-col gap-0.5 border-t border-[#38BDF8]/12 p-1.5">
               <button
                 type="button"
                 role="menuitem"
@@ -351,3 +366,5 @@ export function TopLeftHud({
     </div>
   );
 }
+
+export const TopLeftHud = memo(TopLeftHudComponent);
