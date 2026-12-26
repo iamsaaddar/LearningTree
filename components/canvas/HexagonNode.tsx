@@ -90,7 +90,7 @@ function CollapsedRootStub({
 function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
   const { onExpand, onToggleComplete } = useTreeNodeActions();
   const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
 
   const isCompleted = data.status === 'completed';
   const isInProgress = data.status === 'in_progress';
@@ -107,6 +107,7 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
 
   const handleBodyClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    setKeyboardFocused(false);
     if (!isLeaf) {
       onExpand(data.nodeId);
     }
@@ -114,11 +115,19 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
 
   const handleToggleComplete = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    setKeyboardFocused(false);
     onToggleComplete(data.nodeId);
   };
 
+  const handleFocus = (e: React.FocusEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.matches(':focus-visible')) {
+      setKeyboardFocused(true);
+    }
+  };
+
   const showTooltip =
-    (hovered || focused) && Boolean(data.whyHere || data.source === 'suggested');
+    (hovered || keyboardFocused) &&
+    Boolean(data.whyHere || data.source === 'suggested');
 
   const strokeUrl = isCompleted
     ? 'url(#lt-hex-stroke-completed)'
@@ -233,8 +242,8 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         type="button"
         onClick={handleBodyClick}
         onPointerDown={(e) => e.stopPropagation()}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={handleFocus}
+        onBlur={() => setKeyboardFocused(false)}
         aria-expanded={data.hasChildren ? data.expanded : undefined}
         aria-label={
           data.hasChildren
@@ -311,8 +320,8 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
         type="button"
         onClick={handleToggleComplete}
         onPointerDown={(e) => e.stopPropagation()}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={handleFocus}
+        onBlur={() => setKeyboardFocused(false)}
         aria-pressed={isCompleted}
         aria-label={
           isCompleted
@@ -331,7 +340,9 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
             !isInProgress &&
             cn(
               'border-[#333333] bg-[#0F0F0F] text-[#737373] hover:border-[#FAFAFA] hover:text-[#FAFAFA]',
-              hovered || focused ? 'opacity-100 scale-100' : 'opacity-50 scale-90'
+              hovered || keyboardFocused
+                ? 'opacity-100 scale-100'
+                : 'opacity-50 scale-90'
             )
         )}
       >
