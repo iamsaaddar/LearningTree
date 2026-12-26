@@ -154,7 +154,7 @@ The project is built using the following technologies:
 | State Management | Zustand 5 (`persist` middleware) | Client state & `localStorage` persistence |
 | AI Integration | `@google/genai` (Interactions API) | Server-side structured outline-to-tree generation |
 | Validation | Zod 4 | Strict request & AI JSON schema validation |
-| Styling | Tailwind CSS v4 & `tw-animate-css` | Monochrome utility-first styling |
+| Styling | Tailwind CSS v4 | Monochrome utility-first styling |
 | Motion & Icons | `motion` & `lucide-react` | Micro-transitions & UI iconography |
 | Typography | `next/font/google` (`Space Grotesk`, `JetBrains Mono`) | Crisp sans + tabular monospace typography |
 | Tooling | ESLint 9 (`eslint-config-next`) & PostCSS | Linting and CSS build pipeline |
@@ -325,9 +325,6 @@ LearningTree/
 │   └── shell/
 │       └── ViewportShell.tsx         # First-visit routing, modal state & toast bar
 │
-├── hooks/
-│   └── use-mobile.ts                 # Viewport breakpoint helper
-│
 ├── lib/
 │   ├── gemini-client.ts              # Server-only GoogleGenAI client factory
 │   ├── gemini-schema.ts              # Strict outline-only prompt, JSON & Zod schemas
@@ -347,7 +344,6 @@ LearningTree/
 │       ├── canvas.png
 │       ├── outline-prompt.png
 │       └── tree-loader.png
-├── public/                           # Static assets
 ├── .env.example                      # Environment variable template
 ├── .gitignore
 ├── eslint.config.mjs                 # ESLint flat config
