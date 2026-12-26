@@ -6,32 +6,43 @@ export const MIN_OUTLINE_LENGTH = 12;
 export const MAX_OUTLINE_LENGTH = 20000;
 export const MAX_ROOT_NODES = 10;
 
-export const LEARNING_TREE_SYSTEM_INSTRUCTION = `You are the curriculum-structuring engine for LearningTree, an app that turns a raw subject outline into a horizontal hexagon spine with descending root-branch sub-topics.
+export const LEARNING_TREE_SYSTEM_INSTRUCTION = `You are the curriculum-organizing engine for LearningTree. Your job is to read the user's submitted outline and organize strictly that content into a horizontal spine of main topics with descending sub-topics.
 
 Rules:
-1. Strip all administrative fluff (course codes, CLOs, grading rubrics, instructor names, office hours, dates, textbook editions, filler text).
-2. Extract the core main topics strictly anchored in the provided outline. Order them left-to-right in the most logical study sequence (prerequisites first, then core concepts, then applied/advanced topics). Set their "source" to "outline". Never hallucinate unrelated chapters.
-3. Under each main topic, break out clear sub-topics (up to 2 nested levels below the main spine: level 1 branches and level 2 leaf concepts). Keep syllabus-derived nodes marked as "outline". If a topic is vague or benefits from essential tightly scoped clarifying sub-topics, you may add helpful ones marked as "suggested".
-4. Enforce strict limits:
-   - At most 10 main spine topics (rootNodes).
-   - At most 5 children per node.
-   - Keep titles concise (2 to 4 words ideal, never longer than 6 words) with NO numbering prefixes like "01", "1.1", or "Week 1:" because the UI renders indices automatically.
-5. Assign "importance" ("critical", "high", or "medium") and a crisp 1-sentence "whyHere" note explaining why the topic sits in this position in the learning order.
-6. Set "order" as a 1-based sequential integer within each sibling list.
-7. Derive a concise, clean "subjectTitle" (1 to 4 words) if none is supplied.
-8. Output strictly valid JSON matching the provided schema.`;
+1. STRICT OUTLINE-ONLY FIDELITY:
+   - Use ONLY the topics, concepts, and sub-topics explicitly present in the provided outline.
+   - DO NOT invent, add, suggest, or extrapolate any external topics, prerequisites, examples, or sub-topics of your own.
+   - If a topic has no sub-topics mentioned in the outline, leave its "children" array empty ([]). Never fabricate filler children to make the tree look fuller.
+2. Clean & Deduplicate:
+   - Strip only non-topic administrative fluff (course codes, CLOs, grading rubrics, instructor names, office hours, dates, textbook editions, boilerplate prose).
+   - Merge exact duplicate mentions of the same concept while preserving every distinct topic and sub-topic from the outline.
+3. Logical & Importance Ordering:
+   - Order main spine topics (rootNodes) left-to-right by both logical flow and importance: foundational and highest-importance topics from the outline first, followed by core dependent concepts, and then narrower or more specialized outline items.
+   - Order sub-topics within each parent in the same logical, importance-first sequence.
+4. Divide Into Sub-Topics Without Losing Content:
+   - Respect any hierarchy already in the outline, and cleanly divide dense sections or comma-separated topic lists into clear Level 1 sub-topics and Level 2 leaf concepts.
+   - Keep limits clean: at most 10 main spine topics (rootNodes) and at most 5 children per node (max 3 total levels: Level 0 spine, Level 1 sub-topics, Level 2 leaves).
+   - If the outline contains more than 10 small items or more than 5 sub-items under one heading, group closely related items from the outline together under concise parent headings from the outline rather than dropping items or inventing unrelated ones.
+5. Labels, Importance & Rationale:
+   - Keep titles concise (2 to 4 words ideal, never longer than 6 words), faithful to the outline's own terminology, with NO numbering prefixes like "01", "1.1", or "Week 1:" (the UI adds indices automatically).
+   - Assign "importance" ("critical", "high", or "medium") based on each topic's weight and centrality within this outline.
+   - Write a crisp 1-sentence "whyHere" note explaining why the topic belongs in this position in the logical/importance order, referring only to concepts in the outline.
+   - Always set "source" to "outline" on every single node.
+   - Set "order" as a 1-based sequential integer within each sibling list.
+   - Derive a clean "subjectTitle" (1 to 4 words) from the outline if none is supplied.
+6. Output strictly valid JSON matching the provided schema.`;
 
 const importanceJsonSchema = {
   type: 'string',
   enum: ['critical', 'high', 'medium'],
-  description: 'Relative study importance of this topic.',
+  description: 'Relative importance of this topic within the submitted outline.',
 } as const;
 
 const sourceJsonSchema = {
   type: 'string',
-  enum: ['outline', 'suggested'],
+  enum: ['outline'],
   description:
-    'Use "outline" if grounded in the submitted syllabus, or "suggested" if added to clarify a prerequisite or sub-concept.',
+    'Always "outline". Every node must be grounded strictly in the submitted outline.',
 } as const;
 
 /**
@@ -43,11 +54,12 @@ export const GENERATED_TREE_RESPONSE_SCHEMA = {
   properties: {
     subjectTitle: {
       type: 'string',
-      description: 'Short subject name (1 to 4 words), e.g., Operating Systems.',
+      description: 'Short subject name (1 to 4 words) derived from the outline.',
     },
     rootNodes: {
       type: 'array',
-      description: 'Ordered main horizontal spine topics (prerequisites first).',
+      description:
+        'Up to 10 main spine topics taken strictly from the outline, ordered logically and by importance (foundational/critical first).',
       items: {
         type: 'object',
         properties: {
@@ -60,11 +72,12 @@ export const GENERATED_TREE_RESPONSE_SCHEMA = {
           source: sourceJsonSchema,
           whyHere: {
             type: 'string',
-            description: 'One concise sentence explaining sequencing.',
+            description: 'One concise sentence explaining its logical/importance placement using only outline concepts.',
           },
           children: {
             type: 'array',
-            description: 'Up to 5 Level-1 sub-topics under this main topic.',
+            description:
+              'Up to 5 Level-1 sub-topics strictly divided from this topic in the outline. Leave empty ([]) if none are present.',
             items: {
               type: 'object',
               properties: {
@@ -75,7 +88,8 @@ export const GENERATED_TREE_RESPONSE_SCHEMA = {
                 whyHere: { type: 'string' },
                 children: {
                   type: 'array',
-                  description: 'Up to 5 Level-2 leaf concepts.',
+                  description:
+                    'Up to 5 Level-2 leaf concepts strictly from the outline. Leave empty ([]) if none are present.',
                   items: {
                     type: 'object',
                     properties: {
@@ -180,7 +194,7 @@ export function normalizeGeneratedTree(
     title: cleanNodeTitle(node.title),
     order: index + 1,
     importance: node.importance,
-    source: node.source,
+    source: 'outline',
     whyHere: node.whyHere?.trim() || undefined,
     completed: false,
     expanded: false,
