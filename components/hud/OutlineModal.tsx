@@ -5,8 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   FileJson,
+  GitBranch,
   Loader2,
-  Play,
   Sparkles,
   Upload,
   X,
@@ -33,23 +33,24 @@ Week 10-12: File Systems (Inodes, Directories, Allocation), Disk Scheduling, I/O
 
 interface OutlineModalProps {
   open: boolean;
+  variant?: 'modal' | 'page';
   initialTab?: OutlineModalTab;
   onClose: () => void;
   onTreeGenerated: (tree: LearningTree) => void;
   onImportJsonText: (raw: string) => ImportTreeResult;
-  onLoadDemoTree: () => void;
   onPickJsonFile: () => void;
 }
 
 export function OutlineModal({
   open,
+  variant = 'modal',
   initialTab = 'outline',
   onClose,
   onTreeGenerated,
   onImportJsonText,
-  onLoadDemoTree,
   onPickJsonFile,
 }: OutlineModalProps) {
+  const isPage = variant === 'page';
   const [activeTab, setActiveTab] = useState<OutlineModalTab>(initialTab);
   const [subjectTitle, setSubjectTitle] = useState('');
   const [outline, setOutline] = useState('');
@@ -86,7 +87,7 @@ export function OutlineModal({
     }, 60);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isGenerating) {
+      if (e.key === 'Escape' && !isGenerating && !isPage) {
         onClose();
       }
     };
@@ -96,7 +97,7 @@ export function OutlineModal({
       window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, activeTab, isGenerating, onClose]);
+  }, [open, activeTab, isGenerating, isPage, onClose]);
 
   const trimmedLength = outline.trim().length;
   const isTooShort = trimmedLength > 0 && trimmedLength < MIN_LENGTH;
@@ -199,59 +200,57 @@ export function OutlineModal({
     setError(null);
   };
 
-  return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            aria-hidden="true"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => {
-              if (!isGenerating) onClose();
-            }}
-            className="absolute inset-0 bg-[#05090F]/80 backdrop-blur-sm"
-          />
-
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="outline-modal-title"
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="lt-tooltip-glass relative z-10 w-full max-w-xl rounded-xl p-5 sm:p-6 shadow-[0_28px_72px_rgba(0,0,0,0.82)]"
-          >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="outline-modal-title"
-                  className="font-sans text-lg font-semibold tracking-tight text-[#F1F5F9]"
-                >
-                  {activeTab === 'outline'
-                    ? 'New Subject Outline'
-                    : 'Import Tree Backup'}
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
-                  {activeTab === 'outline'
-                    ? 'Paste a raw syllabus or topic list. Course codes, CLOs, and fluff are stripped automatically into a sequenced skill tree.'
-                    : 'Restore a saved LearningTree from a JSON file or pasted backup. Conflicting IDs are safely assigned fresh identifiers.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isGenerating}
-                aria-label="Close modal"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#132536] hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] disabled:cursor-not-allowed disabled:opacity-40 shrink-0"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+  const cardContent = (
+    <motion.div
+      role={isPage ? 'region' : 'dialog'}
+      aria-modal={isPage ? undefined : true}
+      aria-labelledby="outline-modal-title"
+      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 6, scale: 0.985 }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      className="lt-tooltip-glass relative z-10 w-full max-w-xl rounded-xl p-5 sm:p-6 shadow-[0_28px_72px_rgba(0,0,0,0.82)]"
+    >
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          {isPage && (
+            <div className="mb-3 flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-[#22D3EE]" aria-hidden="true" />
+              <span className="font-sans text-xs font-semibold uppercase tracking-[0.08em] text-[#E2E8F0]">
+                LearningTree
+              </span>
             </div>
+          )}
+          <h2
+            id="outline-modal-title"
+            className="font-sans text-xl sm:text-2xl font-semibold tracking-tight text-[#F1F5F9]"
+          >
+            {activeTab === 'outline'
+              ? isPage
+                ? 'Build your learning tree'
+                : 'New Subject Outline'
+              : 'Import Tree Backup'}
+          </h2>
+          <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#94A3B8]">
+            {activeTab === 'outline'
+              ? 'Paste a raw syllabus or topic list. Course codes, CLOs, and fluff are stripped automatically into a sequenced skill tree.'
+              : 'Restore a saved LearningTree from a JSON file or pasted backup. Conflicting IDs are safely assigned fresh identifiers.'}
+          </p>
+        </div>
+
+        {!isPage && (
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isGenerating}
+            aria-label="Close modal"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[#64748B] transition-colors hover:bg-[#132536] hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] disabled:cursor-not-allowed disabled:opacity-40 shrink-0"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
             {/* Segmented Mode Tabs */}
             <div
@@ -429,7 +428,7 @@ export function OutlineModal({
                     <button
                       type="button"
                       onClick={() => {
-                        onClose();
+                        if (!isPage) onClose();
                         onPickJsonFile();
                       }}
                       className="inline-flex cursor-pointer items-center gap-1 font-mono text-[10.5px] text-[#38BDF8] transition-colors hover:text-[#22D3EE] focus-visible:outline-none focus-visible:underline"
@@ -482,25 +481,34 @@ export function OutlineModal({
               </form>
             )}
 
-            {/* Secondary Shortcut */}
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#38BDF8]/12 pt-3.5">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
-                Or explore sample
-              </span>
-              <button
-                type="button"
-                disabled={isGenerating}
-                onClick={() => {
-                  onClose();
-                  onLoadDemoTree();
-                }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#334155] bg-[#0C1219]/90 px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-wide text-[#CBD5E1] transition-colors hover:border-[#38BDF8]/50 hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE] disabled:opacity-40"
-              >
-                <Play className="h-3 w-3 text-[#64748B]" aria-hidden="true" />
-                <span>Load Algorithms Demo</span>
-              </button>
-            </div>
-          </motion.div>
+    </motion.div>
+  );
+
+  if (isPage) {
+    if (!open) return null;
+    return (
+      <section className="relative z-10 flex w-full items-center justify-center px-4 py-8 sm:px-6">
+        {cardContent}
+      </section>
+    );
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <motion.div
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => {
+              if (!isGenerating) onClose();
+            }}
+            className="absolute inset-0 bg-[#05090F]/80 backdrop-blur-sm"
+          />
+          {cardContent}
         </div>
       )}
     </AnimatePresence>

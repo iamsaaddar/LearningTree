@@ -12,14 +12,9 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useLearningTreeStore } from '@/store/useLearningTreeStore';
 import { buildTreeSnapshot } from '@/lib/tree-status';
-import {
-  createDemoAlgorithmsTree,
-  DEMO_ALGORITHMS_TREE_ID,
-} from '@/lib/demo-tree';
 import { LearningTreeCanvas } from '@/components/canvas/LearningTreeCanvas';
 import { TopLeftHud } from '@/components/hud/TopLeftHud';
 import { TopRightHud } from '@/components/hud/TopRightHud';
-import { EmptyCanvasState } from '@/components/hud/EmptyCanvasState';
 import {
   OutlineModal,
   type OutlineModalTab,
@@ -47,17 +42,18 @@ export function ViewportShell() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Scoped selectors prevent unrelated tree mutations from re-rendering the shell
-  const activeTree = useLearningTreeStore((state) =>
-    state.activeTreeId ? state.trees[state.activeTreeId] ?? null : null
-  );
-  const hasDemoSaved = useLearningTreeStore((state) =>
-    Boolean(state.trees[DEMO_ALGORITHMS_TREE_ID])
-  );
+  // Show active stored tree, falling back to any saved tree if activeTreeId is missing/stale
+  const activeTree = useLearningTreeStore((state) => {
+    if (state.activeTreeId && state.trees[state.activeTreeId]) {
+      return state.trees[state.activeTreeId];
+    }
+    const keys = Object.keys(state.trees);
+    return keys.length > 0 ? state.trees[keys[0]] : null;
+  });
+
   const createTreeFromOutline = useLearningTreeStore(
     (state) => state.createTreeFromOutline
   );
-  const setActiveTree = useLearningTreeStore((state) => state.setActiveTree);
   const importTree = useLearningTreeStore((state) => state.importTree);
 
   // Single O(N) derivation shared between TopRightHud and LearningTreeCanvas
@@ -101,17 +97,6 @@ export function ViewportShell() {
   const handleOpenImportJson = useCallback(() => {
     openModalWithTab('import');
   }, [openModalWithTab]);
-
-  const handleLoadDemoTree = useCallback(() => {
-    if (hasDemoSaved) {
-      setActiveTree(DEMO_ALGORITHMS_TREE_ID);
-      notify('Switched to Algorithms demo tree');
-      return;
-    }
-    const demo = createDemoAlgorithmsTree();
-    createTreeFromOutline(demo);
-    notify('Loaded Algorithms demo tree');
-  }, [hasDemoSaved, setActiveTree, createTreeFromOutline, notify]);
 
   const handlePickJsonFile = useCallback(() => {
     fileInputRef.current?.click();
@@ -157,6 +142,8 @@ export function ViewportShell() {
     }
   };
 
+  const hasStoredTree = hydrated && Boolean(activeTree);
+
   return (
     <MotionConfig reducedMotion="user">
       <main className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden lt-blueprint-grid">
@@ -189,45 +176,50 @@ export function ViewportShell() {
           className="pointer-events-none absolute bottom-3 right-3 z-30 h-4 w-4 border-b border-r border-[#38BDF8]/30"
         />
 
-        {/* Top-Left HUD */}
-        <TopLeftHud
-          hydrated={hydrated}
-          onOpenNewOutline={handleOpenNewOutline}
-          onTriggerImportJson={handleOpenImportJson}
-          onLoadDemoTree={handleLoadDemoTree}
-          onNotify={notify}
-        />
-
-        {/* Top-Right Progress HUD */}
-        {hydrated && activeTree && <TopRightHud progress={snapshot.progress} />}
-
-        {/* Main Canvas or First-Visit Empty State */}
-        {hydrated && activeTree ? (
-          <div className="absolute inset-0">
-            <LearningTreeCanvas
-              tree={activeTree}
-              snapshot={snapshot}
+        {/* Show workspace HUD and canvas only when the user has stored data */}
+        {hasStoredTree && activeTree && (
+          <>
+            <TopLeftHud
+              hydrated={hydrated}
+              onOpenNewOutline={handleOpenNewOutline}
+              onTriggerImportJson={handleOpenImportJson}
               onNotify={notify}
             />
-          </div>
-        ) : (
-          <EmptyCanvasState
-            onOpenNewOutline={handleOpenNewOutline}
-            onLoadDemoTree={handleLoadDemoTree}
-            onTriggerImportJson={handleOpenImportJson}
-          />
+
+            <TopRightHud progress={snapshot.progress} />
+
+            <div className="absolute inset-0">
+              <LearningTreeCanvas
+                tree={activeTree}
+                snapshot={snapshot}
+                onNotify={notify}
+              />
+            </div>
+
+            <OutlineModal
+              open={outlineModalOpen}
+              variant="modal"
+              initialTab={outlineModalTab}
+              onClose={handleCloseModal}
+              onTreeGenerated={handleTreeGenerated}
+              onImportJsonText={handleImportJsonText}
+              onPickJsonFile={handlePickJsonFile}
+            />
+          </>
         )}
 
-        {/* Outline Generation & JSON Backup Import Modal */}
-        <OutlineModal
-          open={outlineModalOpen}
-          initialTab={outlineModalTab}
-          onClose={handleCloseModal}
-          onTreeGenerated={handleTreeGenerated}
-          onImportJsonText={handleImportJsonText}
-          onLoadDemoTree={handleLoadDemoTree}
-          onPickJsonFile={handlePickJsonFile}
-        />
+        {/* First-time users (no saved data) land directly on the outline prompt */}
+        {hydrated && !activeTree && (
+          <OutlineModal
+            open
+            variant="page"
+            initialTab="outline"
+            onClose={handleCloseModal}
+            onTreeGenerated={handleTreeGenerated}
+            onImportJsonText={handleImportJsonText}
+            onPickJsonFile={handlePickJsonFile}
+          />
+        )}
 
         {/* Ephemeral Toast Notification */}
         <AnimatePresence>

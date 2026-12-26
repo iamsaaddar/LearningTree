@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Download,
   GitBranch,
-  Play,
   Plus,
   RotateCcw,
   Trash2,
@@ -16,14 +15,12 @@ import {
 import { cn } from '@/lib/utils';
 import { useLearningTreeStore } from '@/store/useLearningTreeStore';
 import { getTreeProgress } from '@/lib/tree-status';
-import { DEMO_ALGORITHMS_TREE_ID } from '@/lib/demo-tree';
 import { downloadTreeBackup } from '@/lib/tree-backup';
 
 interface TopLeftHudProps {
   hydrated: boolean;
   onOpenNewOutline: () => void;
   onTriggerImportJson: () => void;
-  onLoadDemoTree: () => void;
   onNotify: (message: string, tone?: 'info' | 'error') => void;
 }
 
@@ -31,7 +28,6 @@ function TopLeftHudComponent({
   hydrated,
   onOpenNewOutline,
   onTriggerImportJson,
-  onLoadDemoTree,
   onNotify,
 }: TopLeftHudProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -44,9 +40,6 @@ function TopLeftHudComponent({
   );
   const treeCount = useLearningTreeStore(
     (state) => Object.keys(state.trees).length
-  );
-  const hasDemoSaved = useLearningTreeStore((state) =>
-    Boolean(state.trees[DEMO_ALGORITHMS_TREE_ID])
   );
   const setActiveTree = useLearningTreeStore((state) => state.setActiveTree);
   const deleteTree = useLearningTreeStore((state) => state.deleteTree);
@@ -344,21 +337,6 @@ function TopLeftHudComponent({
                 <Upload className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
                 <span>Import JSON</span>
               </button>
-
-              {!hasDemoSaved && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setDropdownOpen(false);
-                    onLoadDemoTree();
-                  }}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-mono text-[11px] uppercase tracking-wide text-[#CBD5E1] transition-colors hover:bg-[#0F2032] hover:text-[#22D3EE] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
-                >
-                  <Play className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
-                  <span>Load Demo Tree</span>
-                </button>
-              )}
             </div>
           </motion.div>
         )}
