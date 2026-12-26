@@ -10,7 +10,6 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLearningTreeStore } from '@/store/useLearningTreeStore';
@@ -20,14 +19,12 @@ import { downloadTreeBackup } from '@/lib/tree-backup';
 interface TopLeftHudProps {
   hydrated: boolean;
   onOpenNewOutline: () => void;
-  onTriggerImportJson: () => void;
   onNotify: (message: string, tone?: 'info' | 'error') => void;
 }
 
 function TopLeftHudComponent({
   hydrated,
   onOpenNewOutline,
-  onTriggerImportJson,
   onNotify,
 }: TopLeftHudProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -323,19 +320,6 @@ function TopLeftHudComponent({
               >
                 <Plus className="h-3.5 w-3.5 text-[#22D3EE]" aria-hidden="true" />
                 <span>New Outline</span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setDropdownOpen(false);
-                  onTriggerImportJson();
-                }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 font-mono text-[11px] uppercase tracking-wide text-[#CBD5E1] transition-colors hover:bg-[#0F2032] hover:text-[#F1F5F9] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]"
-              >
-                <Upload className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
-                <span>Import JSON</span>
               </button>
             </div>
           </motion.div>

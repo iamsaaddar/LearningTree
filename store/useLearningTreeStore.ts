@@ -4,21 +4,13 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { LearningTree, PersistedTreeState } from '@/types/learning-tree';
 import {
-  learningTreeSchema,
   resetAllCompletion,
-  sanitizeLearningTree,
   setAllNodesExpanded,
   toggleNodeCompletion,
   toggleNodeExpanded,
 } from '@/lib/tree-status';
 
 export const LEARNING_TREE_STORAGE_KEY = 'learning-tree-storage';
-
-export interface ImportTreeResult {
-  ok: boolean;
-  treeId?: string;
-  error?: string;
-}
 
 interface LearningTreeStoreActions {
   createTreeFromOutline: (tree: LearningTree) => void;
@@ -29,7 +21,6 @@ interface LearningTreeStoreActions {
   collapseAllNodes: (treeId: string) => void;
   toggleComplete: (treeId: string, nodeId: string) => void;
   resetTreeProgress: (treeId: string) => void;
-  importTree: (json: unknown) => ImportTreeResult;
   exportTree: (treeId: string) => string | null;
 }
 
@@ -173,44 +164,6 @@ export const useLearningTreeStore = create<LearningTreeStore>()(
             },
           };
         }),
-
-      importTree: (json) => {
-        let candidate: unknown = json;
-        if (typeof json === 'string') {
-          try {
-            candidate = JSON.parse(json);
-          } catch {
-            return {
-              ok: false,
-              error: 'The imported file is not valid JSON.',
-            };
-          }
-        }
-
-        const parsed = learningTreeSchema.safeParse(candidate);
-        if (!parsed.success) {
-          return {
-            ok: false,
-            error: 'The JSON does not match the LearningTree format.',
-          };
-        }
-
-        const existingTrees = get().trees;
-        const hasIdCollision = Boolean(existingTrees[parsed.data.id]);
-        const sanitized = sanitizeLearningTree(parsed.data, {
-          regenerateIds: hasIdCollision,
-        });
-
-        set((state) => ({
-          trees: {
-            ...state.trees,
-            [sanitized.id]: sanitized,
-          },
-          activeTreeId: sanitized.id,
-        }));
-
-        return { ok: true, treeId: sanitized.id };
-      },
 
       exportTree: (treeId) => {
         const tree = get().trees[treeId];

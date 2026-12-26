@@ -46,16 +46,6 @@ export interface TreeSnapshot {
 }
 
 /**
- * Generates a collision-safe ID across browser and server runtimes.
- */
-function createSafeId(prefix = 'node'): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/**
  * Computes effective statuses, overall progress, and expansion flags in one O(N) DFS pass.
  */
 export function buildTreeSnapshot(tree: LearningTree | null): TreeSnapshot {
@@ -378,49 +368,4 @@ export function resetAllCompletion(nodes: TreeNodeData[]): TreeNodeData[] {
   });
 
   return listChanged ? next : nodes;
-}
-
-/**
- * Normalizes a tree's depth (<= 3 levels), sibling count (<= 5), ordering, and IDs.
- */
-export function sanitizeNodes(
-  nodes: TreeNodeData[],
-  depth = 0,
-  options?: { resetState?: boolean; regenerateIds?: boolean }
-): TreeNodeData[] {
-  if (depth > MAX_TREE_DEPTH) return [];
-
-  const capped = depth === 0 ? nodes : nodes.slice(0, MAX_CHILDREN_PER_NODE);
-
-  return capped.map((node, index) => ({
-    id: options?.regenerateIds ? createSafeId('node') : node.id,
-    title: node.title.trim(),
-    order: index + 1,
-    importance: node.importance,
-    source: node.source,
-    whyHere: node.whyHere?.trim() || undefined,
-    completed: options?.resetState ? false : Boolean(node.completed),
-    expanded:
-      options?.resetState || depth >= MAX_TREE_DEPTH
-        ? false
-        : Boolean(node.expanded),
-    children:
-      depth >= MAX_TREE_DEPTH
-        ? []
-        : sanitizeNodes(node.children, depth + 1, options),
-  }));
-}
-
-export function sanitizeLearningTree(
-  raw: LearningTree,
-  options?: { resetState?: boolean; regenerateIds?: boolean }
-): LearningTree {
-  const now = new Date().toISOString();
-  return {
-    id: options?.regenerateIds ? createSafeId('tree') : raw.id,
-    subjectTitle: raw.subjectTitle.trim(),
-    createdAt: options?.regenerateIds ? now : raw.createdAt,
-    updatedAt: now,
-    rootNodes: sanitizeNodes(raw.rootNodes, 0, options),
-  };
 }

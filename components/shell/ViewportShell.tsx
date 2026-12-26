@@ -15,10 +15,7 @@ import { buildTreeSnapshot } from '@/lib/tree-status';
 import { LearningTreeCanvas } from '@/components/canvas/LearningTreeCanvas';
 import { TopLeftHud } from '@/components/hud/TopLeftHud';
 import { TopRightHud } from '@/components/hud/TopRightHud';
-import {
-  OutlineModal,
-  type OutlineModalTab,
-} from '@/components/hud/OutlineModal';
+import { OutlineModal } from '@/components/hud/OutlineModal';
 
 const emptySubscribe = () => () => {};
 
@@ -36,10 +33,7 @@ export function ViewportShell() {
   );
 
   const [outlineModalOpen, setOutlineModalOpen] = useState(false);
-  const [outlineModalTab, setOutlineModalTab] =
-    useState<OutlineModalTab>('outline');
   const [toast, setToast] = useState<ToastState | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   // Show active stored tree, falling back to any saved tree if activeTreeId is missing/stale
@@ -54,7 +48,6 @@ export function ViewportShell() {
   const createTreeFromOutline = useLearningTreeStore(
     (state) => state.createTreeFromOutline
   );
-  const importTree = useLearningTreeStore((state) => state.importTree);
 
   // Single O(N) derivation shared between TopRightHud and LearningTreeCanvas
   const snapshot = useMemo(() => buildTreeSnapshot(activeTree), [activeTree]);
@@ -81,42 +74,13 @@ export function ViewportShell() {
     };
   }, []);
 
-  const openModalWithTab = useCallback((tab: OutlineModalTab) => {
-    setOutlineModalTab(tab);
+  const handleOpenNewOutline = useCallback(() => {
     setOutlineModalOpen(true);
   }, []);
 
   const handleCloseModal = useCallback(() => {
     setOutlineModalOpen(false);
   }, []);
-
-  const handleOpenNewOutline = useCallback(() => {
-    openModalWithTab('outline');
-  }, [openModalWithTab]);
-
-  const handleOpenImportJson = useCallback(() => {
-    openModalWithTab('import');
-  }, [openModalWithTab]);
-
-  const handlePickJsonFile = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
-  const handleImportJsonText = useCallback(
-    (raw: string) => {
-      const result = importTree(raw);
-      if (result.ok) {
-        const imported = result.treeId
-          ? useLearningTreeStore.getState().trees[result.treeId]
-          : null;
-        notify(
-          imported ? `Imported ${imported.subjectTitle}` : 'Imported subject tree'
-        );
-      }
-      return result;
-    },
-    [importTree, notify]
-  );
 
   const handleTreeGenerated = useCallback(
     (tree: Parameters<typeof createTreeFromOutline>[0]) => {
@@ -126,38 +90,11 @@ export function ViewportShell() {
     [createTreeFromOutline, notify]
   );
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const result = handleImportJsonText(text);
-      if (!result.ok) {
-        notify(result.error ?? 'Failed to import JSON tree.', 'error');
-      }
-    } catch {
-      notify('Could not read the selected file.', 'error');
-    }
-  };
-
   const hasStoredTree = hydrated && Boolean(activeTree);
 
   return (
     <MotionConfig reducedMotion="user">
       <main className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden lt-blueprint-grid">
-        {/* Hidden JSON File Picker */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json,.json"
-          onChange={handleFileChange}
-          className="hidden"
-          aria-hidden="true"
-          tabIndex={-1}
-        />
-
         {/* Crisp blueprint viewport corner brackets */}
         <div
           aria-hidden="true"
@@ -182,7 +119,6 @@ export function ViewportShell() {
             <TopLeftHud
               hydrated={hydrated}
               onOpenNewOutline={handleOpenNewOutline}
-              onTriggerImportJson={handleOpenImportJson}
               onNotify={notify}
             />
 
@@ -199,11 +135,8 @@ export function ViewportShell() {
             <OutlineModal
               open={outlineModalOpen}
               variant="modal"
-              initialTab={outlineModalTab}
               onClose={handleCloseModal}
               onTreeGenerated={handleTreeGenerated}
-              onImportJsonText={handleImportJsonText}
-              onPickJsonFile={handlePickJsonFile}
             />
           </>
         )}
@@ -213,11 +146,8 @@ export function ViewportShell() {
           <OutlineModal
             open
             variant="page"
-            initialTab="outline"
             onClose={handleCloseModal}
             onTreeGenerated={handleTreeGenerated}
-            onImportJsonText={handleImportJsonText}
-            onPickJsonFile={handlePickJsonFile}
           />
         )}
 
