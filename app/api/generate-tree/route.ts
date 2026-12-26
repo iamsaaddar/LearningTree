@@ -91,11 +91,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets and try again.',
+          'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets (or your hosting environment variables) and try again.',
       },
       { status: 503 }
     );
   }
+
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-helium';
 
   const userPrompt = subjectTitle
     ? `Preferred subject title: ${subjectTitle}\n\nRaw outline:\n${trimmedOutline}`
@@ -107,7 +109,7 @@ export async function POST(req: NextRequest) {
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model,
         input: userPrompt,
         system_instruction: LEARNING_TREE_SYSTEM_INSTRUCTION,
         store: false,
@@ -149,12 +151,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (status === 404 || lower.includes('not_found') || lower.includes('model not found')) {
+        return NextResponse.json(
+          {
+            error: `Gemini model "${model}" was not found or is unavailable for this API key. Set GEMINI_MODEL to a model your key supports and try again.`,
+          },
+          { status: 400 }
+        );
+      }
+
       if (attempt < maxAttempts && isRetryableError(status, message)) {
         await new Promise((resolve) => setTimeout(resolve, 600));
         continue;
       }
 
-      console.error('[generate-tree] Upstream Gemini error:', { status, message });
+      console.error('[generate-tree] Upstream Gemini error:', { status, model, message });
       return NextResponse.json(
         {
           error: 'Could not generate a tree right now. Please try again shortly.',
