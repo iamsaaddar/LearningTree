@@ -5,6 +5,7 @@ import {
   GENERATED_TREE_RESPONSE_SCHEMA,
   LEARNING_TREE_SYSTEM_INSTRUCTION,
   MAX_OUTLINE_LENGTH,
+  MAX_PAST_PAPERS_LENGTH,
   MIN_OUTLINE_LENGTH,
   normalizeGeneratedTree,
   rawGeneratedTreeSchema,
@@ -18,6 +19,7 @@ const UPSTREAM_TIMEOUT_MS = 30000;
 const requestSchema = z.object({
   outline: z.string({ error: 'Outline text is required.' }),
   subjectTitle: z.string().max(120).optional(),
+  pastPapersText: z.string().optional(),
 });
 
 function getErrorStatusAndCode(error: unknown): {
@@ -68,6 +70,7 @@ export async function POST(req: NextRequest) {
 
   const trimmedOutline = parsedRequest.data.outline.trim();
   const subjectTitle = parsedRequest.data.subjectTitle?.trim() || undefined;
+  const trimmedPastPapers = parsedRequest.data.pastPapersText?.trim() || '';
 
   if (trimmedOutline.length < MIN_OUTLINE_LENGTH) {
     return NextResponse.json(
@@ -82,6 +85,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: `Outline is too long (${trimmedOutline.length.toLocaleString()} characters). Please trim it to under ${MAX_OUTLINE_LENGTH.toLocaleString()} characters (for example, one course syllabus or module list).`,
+      },
+      { status: 400 }
+    );
+  }
+
+  if (trimmedPastPapers.length > MAX_PAST_PAPERS_LENGTH) {
+    return NextResponse.json(
+      {
+        error: `Past papers / priority text is too long (${trimmedPastPapers.length.toLocaleString()} characters). Please trim it to under ${MAX_PAST_PAPERS_LENGTH.toLocaleString()} characters.`,
       },
       { status: 400 }
     );
@@ -102,9 +114,17 @@ export async function POST(req: NextRequest) {
 
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
 
-  const userPrompt = subjectTitle
-    ? `Preferred subject title: ${subjectTitle}\n\nRaw outline:\n${trimmedOutline}`
-    : `Raw outline:\n${trimmedOutline}`;
+  const promptSections: string[] = [];
+  if (subjectTitle) {
+    promptSections.push(`Preferred subject title: ${subjectTitle}`);
+  }
+  promptSections.push(`Raw outline:\n${trimmedOutline}`);
+  if (trimmedPastPapers.length > 0) {
+    promptSections.push(
+      `Past papers / priority topics (use ONLY to weight importance and ordering of matching outline topics — do NOT add any new nodes from this section):\n${trimmedPastPapers}`
+    );
+  }
+  const userPrompt = promptSections.join('\n\n');
 
   let outputText = '';
   const maxAttempts = 2;

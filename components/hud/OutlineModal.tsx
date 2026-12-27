@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertCircle, ArrowRight, Loader2, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChevronDown, Loader2, X } from 'lucide-react';
 import type { LearningTree } from '@/types/learning-tree';
 import { learningTreeSchema } from '@/lib/tree-status';
 import { TreeBuildingLoader } from '@/components/hud/TreeBuildingLoader';
 
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 20000;
+const MAX_PAST_PAPERS_LENGTH = 20000;
 
 const SAMPLE_OUTLINE = `CS-301 Operating Systems (Fall Syllabus — Prof. Rivera)
 Grading: Midterm 25%, Final 35%, Labs 40%. Office Hours: Tue/Thu 2pm.
@@ -36,9 +37,12 @@ export function OutlineModal({
   const isPage = variant === 'page';
   const [subjectTitle, setSubjectTitle] = useState('');
   const [outline, setOutline] = useState('');
+  const [pastPapersText, setPastPapersText] = useState('');
+  const [showPastPapers, setShowPastPapers] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const pastPapersRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -61,13 +65,26 @@ export function OutlineModal({
   }, [open, isGenerating, isPage, onClose]);
 
   const trimmedLength = outline.trim().length;
+  const trimmedPastPapersLength = pastPapersText.trim().length;
   const isTooShort = trimmedLength > 0 && trimmedLength < MIN_LENGTH;
   const isTooLong = trimmedLength > MAX_LENGTH;
+  const isPastPapersTooLong = trimmedPastPapersLength > MAX_PAST_PAPERS_LENGTH;
+
+  const handleTogglePastPapers = () => {
+    setShowPastPapers((prev) => {
+      const next = !prev;
+      if (next) {
+        window.setTimeout(() => pastPapersRef.current?.focus(), 60);
+      }
+      return next;
+    });
+  };
 
   const handleGenerate = async () => {
     if (isGenerating) return;
 
     const trimmed = outline.trim();
+    const trimmedPastPapers = pastPapersText.trim();
     if (trimmed.length < MIN_LENGTH) {
       setError(
         `Please paste at least ${MIN_LENGTH} characters of subject topics or syllabus text.`
@@ -77,6 +94,12 @@ export function OutlineModal({
     if (trimmed.length > MAX_LENGTH) {
       setError(
         `Outline exceeds ${MAX_LENGTH.toLocaleString()} characters. Please trim to a single syllabus or topic section.`
+      );
+      return;
+    }
+    if (trimmedPastPapers.length > MAX_PAST_PAPERS_LENGTH) {
+      setError(
+        `Past papers / priority text exceeds ${MAX_PAST_PAPERS_LENGTH.toLocaleString()} characters. Please trim it slightly.`
       );
       return;
     }
@@ -94,6 +117,7 @@ export function OutlineModal({
         body: JSON.stringify({
           outline: trimmed,
           subjectTitle: subjectTitle.trim() || undefined,
+          pastPapersText: trimmedPastPapers || undefined,
         }),
         signal: controller.signal,
       });
@@ -121,6 +145,8 @@ export function OutlineModal({
 
       setSubjectTitle('');
       setOutline('');
+      setPastPapersText('');
+      setShowPastPapers(false);
       setError(null);
       onTreeGenerated(validated.data);
       onClose();
@@ -154,7 +180,7 @@ export function OutlineModal({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 6, scale: 0.99 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      className="lt-elevated relative z-10 w-full max-w-xl rounded-xl p-6 sm:p-8"
+      className="lt-elevated relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-xl p-6 sm:p-8"
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -264,6 +290,79 @@ export function OutlineModal({
           </div>
         </div>
 
+        <div className="border-t border-[#222222] pt-3">
+          <button
+            type="button"
+            onClick={handleTogglePastPapers}
+            disabled={isGenerating}
+            aria-expanded={showPastPapers}
+            aria-controls="past-papers-panel"
+            className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md py-1 text-left text-xs transition-colors hover:text-[#FAFAFA] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#D4D4D4]">
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-[#737373] transition-transform duration-150 ${showPastPapers ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Add past papers or priority topics</span>
+            </span>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#737373]">
+              {!showPastPapers && trimmedPastPapersLength > 0
+                ? `${trimmedPastPapersLength.toLocaleString()} chars`
+                : 'Optional'}
+            </span>
+          </button>
+
+          <AnimatePresence initial={false}>
+            {showPastPapers && (
+              <motion.div
+                id="past-papers-panel"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-2.5"
+              >
+                <textarea
+                  ref={pastPapersRef}
+                  id="past-papers-textarea"
+                  aria-label="Past papers or priority topics"
+                  value={pastPapersText}
+                  onChange={(e) => {
+                    setPastPapersText(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleGenerate();
+                    }
+                  }}
+                  disabled={isGenerating}
+                  rows={4}
+                  placeholder="Paste past paper questions, repeated exam topics, or areas you know matter most. Used only to weight and order topics from your outline..."
+                  className="w-full resize-none rounded-lg border border-[#2E2E2E] bg-[#0C0C0C] px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#E5E5E5] placeholder:text-[#525252] transition-colors focus:border-[#FAFAFA] focus:outline-none disabled:opacity-60"
+                />
+                <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px] tabular-nums">
+                  <span className="text-[#737373]">
+                    Weights matching outline topics only
+                  </span>
+                  <span
+                    className={
+                      isPastPapersTooLong
+                        ? 'font-mono text-[#FAFAFA]'
+                        : 'font-mono text-[#737373]'
+                    }
+                  >
+                    {trimmedPastPapersLength.toLocaleString()} /{' '}
+                    {MAX_PAST_PAPERS_LENGTH.toLocaleString()}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
         {error && (
           <div
             role="alert"
@@ -279,7 +378,12 @@ export function OutlineModal({
 
         <button
           type="submit"
-          disabled={isGenerating || trimmedLength === 0 || isTooLong}
+          disabled={
+            isGenerating ||
+            trimmedLength === 0 ||
+            isTooLong ||
+            isPastPapersTooLong
+          }
           className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#FAFAFA] px-5 py-2.5 font-sans text-sm font-medium text-[#0A0A0A] transition-colors duration-150 hover:bg-[#E5E5E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAFAFA] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141414] disabled:cursor-not-allowed disabled:bg-[#262626] disabled:text-[#737373]"
         >
           {isGenerating ? (

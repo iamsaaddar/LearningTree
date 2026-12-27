@@ -13,7 +13,7 @@ const treeNodeSchemaBase = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(80),
   order: z.number().int().positive(),
-  importance: z.enum(['critical', 'high', 'medium']),
+  importance: z.enum(['critical', 'high', 'medium', 'low']),
   source: z.enum(['outline', 'suggested']),
   whyHere: z.string().max(300).optional(),
   completed: z.boolean(),

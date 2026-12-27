@@ -4,38 +4,49 @@ import { MAX_CHILDREN_PER_NODE } from '@/lib/tree-status';
 
 export const MIN_OUTLINE_LENGTH = 12;
 export const MAX_OUTLINE_LENGTH = 20000;
+export const MAX_PAST_PAPERS_LENGTH = 20000;
 export const MAX_ROOT_NODES = 10;
 
-export const LEARNING_TREE_SYSTEM_INSTRUCTION = `You are the curriculum-organizing engine for LearningTree. Your job is to read the user's submitted outline and organize strictly that content into a horizontal spine of main topics with descending sub-topics.
+export const LEARNING_TREE_SYSTEM_INSTRUCTION = `You are the curriculum-organizing engine for LearningTree. Your job is to read the user's submitted outline (plus optional past-paper or priority text) and organize strictly the outline content into a horizontal spine of main topics with descending sub-topics.
 
 Rules:
 1. STRICT OUTLINE-ONLY FIDELITY:
-   - Use ONLY the topics, concepts, and sub-topics explicitly present in the provided outline.
+   - Use ONLY the topics, concepts, and sub-topics explicitly present in the provided Raw Outline.
    - DO NOT invent, add, suggest, or extrapolate any external topics, prerequisites, examples, or sub-topics of your own.
+   - If optional Past Papers / Priority Topics text is provided, use it ONLY to weight importance and refine ordering among matching outline topics. STRICTLY IGNORE any topic that appears only in the past-paper/priority text and NOT in the Raw Outline — never create new nodes from it.
    - If a topic has no sub-topics mentioned in the outline, leave its "children" array empty ([]). Never fabricate filler children to make the tree look fuller.
 2. Clean & Deduplicate:
    - Strip only non-topic administrative fluff (course codes, CLOs, grading rubrics, instructor names, office hours, dates, textbook editions, boilerplate prose).
    - Merge exact duplicate mentions of the same concept while preserving every distinct topic and sub-topic from the outline.
 3. Logical & Importance Ordering:
-   - Order main spine topics (rootNodes) left-to-right by both logical flow and importance: foundational and highest-importance topics from the outline first, followed by core dependent concepts, and then narrower or more specialized outline items.
-   - Order sub-topics within each parent in the same logical, importance-first sequence.
+   - Keep prerequisite and foundational outline topics earlier on the left spine so learning progression stays logical.
+   - Within each foundational stage (and among sibling sub-topics under each parent), order topics from highest exam/outline priority to lowest: "critical" -> "high" -> "medium" -> "low".
 4. Divide Into Sub-Topics Without Losing Content:
    - Respect any hierarchy already in the outline, and cleanly divide dense sections or comma-separated topic lists into clear Level 1 sub-topics and Level 2 leaf concepts.
    - Keep limits clean: at most 10 main spine topics (rootNodes) and at most 5 children per node (max 3 total levels: Level 0 spine, Level 1 sub-topics, Level 2 leaves).
    - If the outline contains more than 10 small items or more than 5 sub-items under one heading, group closely related items from the outline together under concise parent headings from the outline rather than dropping items or inventing unrelated ones.
-5. Labels, Importance & Rationale:
+5. Four-Tier Importance Scoring & Parent Roll-Up:
+   - When Past Papers / Priority Topics text IS provided:
+     * "critical": Heavily repeated across the pasted papers/notes, explicitly marked high-priority, or tied to major/long exam questions.
+     * "high": Appears consistently or carries strong exam weight / multiple mentions.
+     * "medium": Mentioned once or occasionally as a short or supporting tested topic.
+     * "low": MUST be used for any outline topic that is NOT mentioned in the pasted past papers / priority text (even if it is foundational).
+   - When NO Past Papers / Priority Topics text is provided:
+     * Spread topics honestly across "critical", "high", "medium", and "low" based on each topic's structural centrality and weight within the outline alone.
+   - Parent roll-up: A parent node's importance must be at least as high as the highest importance tier among its children so an important sub-topic never sits beneath a "low" parent.
+6. Labels & Unique Rationale:
    - Keep titles concise (2 to 4 words ideal, never longer than 6 words), faithful to the outline's own terminology, with NO numbering prefixes like "01", "1.1", or "Week 1:" (the UI adds indices automatically).
-   - Assign "importance" ("critical", "high", or "medium") based on each topic's weight and centrality within this outline.
-   - Write a crisp 1-sentence "whyHere" note explaining why the topic belongs in this position in the logical/importance order, referring only to concepts in the outline.
+   - Write a UNIQUE, topic-specific 1-sentence "whyHere" note for EACH node (never repeat the same sentence across nodes). State specifically how that exact topic relates to the pasted past papers (e.g., whether it appeared in long/short questions or was absent) and/or its logical role among the other outline concepts.
    - Always set "source" to "outline" on every single node.
    - Set "order" as a 1-based sequential integer within each sibling list.
    - Derive a clean "subjectTitle" (1 to 4 words) from the outline if none is supplied.
-6. Output strictly valid JSON matching the provided schema.`;
+7. Output strictly valid JSON matching the provided schema.`;
 
 const importanceJsonSchema = {
   type: 'string',
-  enum: ['critical', 'high', 'medium'],
-  description: 'Relative importance of this topic within the submitted outline.',
+  enum: ['critical', 'high', 'medium', 'low'],
+  description:
+    'Relative importance tier ("critical", "high", "medium", or "low") derived from the outline and optional past-paper/priority context.',
 } as const;
 
 const sourceJsonSchema = {
@@ -137,7 +148,7 @@ export const GENERATED_TREE_RESPONSE_SCHEMA = {
 const rawLeafSchema = z.object({
   title: z.string().min(1).max(100),
   order: z.number().finite().optional(),
-  importance: z.enum(['critical', 'high', 'medium']).default('medium'),
+  importance: z.enum(['critical', 'high', 'medium', 'low']).default('medium'),
   source: z.enum(['outline', 'suggested']).default('outline'),
   whyHere: z.string().max(320).optional(),
 });
@@ -170,9 +181,30 @@ function cleanNodeTitle(title: string): string {
   return (cleaned || title.trim()).slice(0, 80);
 }
 
+const IMPORTANCE_RANK = {
+  low: 0,
+  medium: 1,
+  high: 2,
+  critical: 3,
+} as const;
+
+function maxImportanceWithChildren(
+  own: 'critical' | 'high' | 'medium' | 'low',
+  children: TreeNodeData[]
+): 'critical' | 'high' | 'medium' | 'low' {
+  let highest = own;
+  for (const child of children) {
+    if (IMPORTANCE_RANK[child.importance] > IMPORTANCE_RANK[highest]) {
+      highest = child.importance;
+    }
+  }
+  return highest;
+}
+
 /**
  * Converts validated raw AI JSON into a normalized LearningTree with fresh
- * UUIDs, depth <= 3, <= 5 children per node, and reset completion/expansion flags.
+ * UUIDs, depth <= 3, <= 5 children per node, rolled-up parent importance,
+ * and reset completion/expansion flags.
  */
 export function normalizeGeneratedTree(
   raw: RawGeneratedTree,
@@ -183,7 +215,7 @@ export function normalizeGeneratedTree(
   const buildNode = (
     node: {
       title: string;
-      importance: 'critical' | 'high' | 'medium';
+      importance: 'critical' | 'high' | 'medium' | 'low';
       source: 'outline' | 'suggested';
       whyHere?: string;
     },
@@ -193,7 +225,7 @@ export function normalizeGeneratedTree(
     id: `node-${crypto.randomUUID()}`,
     title: cleanNodeTitle(node.title),
     order: index + 1,
-    importance: node.importance,
+    importance: maxImportanceWithChildren(node.importance, children),
     source: 'outline',
     whyHere: node.whyHere?.trim() || undefined,
     completed: false,

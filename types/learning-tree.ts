@@ -1,6 +1,6 @@
 export type NodeSource = 'outline' | 'suggested';
 
-export type ImportanceLevel = 'critical' | 'high' | 'medium';
+export type ImportanceLevel = 'critical' | 'high' | 'medium' | 'low';
 
 export type EffectiveNodeStatus = 'unstarted' | 'in_progress' | 'completed';
 

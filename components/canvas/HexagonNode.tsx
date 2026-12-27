@@ -371,11 +371,14 @@ function HexagonNodeComponent({ data }: NodeProps<LearningTreeFlowNode>) {
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wide capitalize">
             <span
               className={cn(
+                'font-medium',
                 data.importance === 'critical'
-                  ? 'text-[#FAFAFA]'
+                  ? 'text-red-400'
                   : data.importance === 'high'
-                    ? 'text-[#A3A3A3]'
-                    : 'text-[#737373]'
+                    ? 'text-amber-400'
+                    : data.importance === 'medium'
+                      ? 'text-emerald-400'
+                      : 'text-blue-400'
               )}
             >
               {data.importance}
